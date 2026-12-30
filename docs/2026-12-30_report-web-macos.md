@@ -284,6 +284,28 @@ Der Stepper der Lehrsprachen läuft ebenfalls. Die Aufnahmen sind gesichtet.
 **Zu entscheiden:** Der gui-Zeiger auf `main` kann nicht einfach auf `qt-backend-9.4` rücken. Windows und Linux bleiben auf 9.3 und haben ihre `gui-lib` auf `third_party/gui` verknüpft, der nächste Pull gäbe ihnen `gui-lib` 1.81 auf Racket 9.3. Entweder ein eigener Umbrella-Branch für den Browser oder erst alle Rechner auf 9.4.
 Unter starker Fremdlast geht Eingabe verloren, die kurz nach dem Laden kommt, bevor das Hauptfenster aufgebaut ist; mit dem 9.3-Image genauso.
 
+## Phase 10 — Paketliste mit zwei Profilen
+
+`web-shim/packages.rktd` ist die einzige Stelle für die Paketauswahl, für die Web- und die Qt-Version. Bedienung: HACKING §87, „Paketliste“. **Der Inhalt des Prüfungsprofils ist vorläufig.**
+
+| | `pruefung` | `lehre` |
+|---|---|---|
+| Build | `web-shim/build/dom-94-pruefung` | `web-shim/build/dom-94-lehre` |
+| ausgewählt | 3: `drracket`, `htdp-lib`, `math-lib` | 19, dazu u. a. `plot`, Redex, `deinprogramm-tool`, `picturing-programs`, `eopl`, `lazy`, `datalog`, `racklog`, `frtime` |
+| Pakete mit Abhängigkeiten | 68 | 85 |
+| Datenpaket | 184,8 MB | 205,9 MB |
+| Aufruf der Seite bis DrRacket geladen (5 Läufe, Median und Spanne) | 8,3 s (8,3–8,4) | 8,7 s (8,7–13,2) |
+| Speicher des Seitenprozesses, Spitze | 1056 MB | 1095 MB |
+| `drracket` / `-tools` / `-more` / `-teach` | 14 / 10 / 13 / 13 (ohne `plot`) | 14 / 10 / 13 / 14 |
+| `drracket-packages`: jedes Paket der Liste läuft bzw. fehlt | 46 von 46 | 46 von 46 |
+
+Startzeit ab Seitenaufruf und Speicher nur des Seitenprozesses, nicht mit den Zahlen in Phase 9 vergleichbar (dort Zeit ab Racket-Start und alle Chrome-Prozesse).
+
+- Die abgeschalteten nutzbaren Pakete sind mit einem Image aus allen (98 Pakete) ebenfalls je einmal in DrRacket gelaufen.
+- Im Prüfungsprofil fehlen u. a. `plot`, Redex, `deinprogramm-tool`, `picturing-programs`: `require` meldet „collection not found“ oder „cannot open module file“.
+- **Trotz „off“ im Prüfungsprofil:** `slideshow-lib`, `plai-lib`, `r5rs-lib`, `srfi-lib` (über `htdp-lib`), dazu `r6rs-lib`, das im Browser nicht läuft.
+- `mzscheme-lib` steht nicht in der Liste, es enthält nur ein Installationsskript; die Sprache `mzscheme` kommt aus `compatibility-lib` und ist immer da.
+
 ## Bewertung
 
 - **Der Ansatz trägt**, jetzt am echten DrRacket belegt und ohne Eingriff in Racket.
