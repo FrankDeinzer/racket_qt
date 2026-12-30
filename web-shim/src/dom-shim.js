@@ -10,7 +10,8 @@ const DomShim = (() => {
 
   /** @typedef {{fn:number, ud:number}} Cb  C function pointer (a generated trampoline) + user data */
   /** @typedef {{id:number, kind:string, el:HTMLElement, body:HTMLElement, parent:number, hidden:boolean, enabled:boolean,
-   *   cb:Object<string,Cb>, x:number, y:number, w:number, h:number, win?:any, cv?:any, sb?:any}} Widget */
+   *   cb:Object<string,Cb>, x:number, y:number, w:number, h:number, win?:any, cv?:any, sb?:any, inner?:HTMLElement,
+   *   gauge?:any, tabs?:any}} Widget  inner = content area whose input is not the widget's own (tab panel) */
   /** @type {Map<number, Widget>} */
   const widgets = new Map();
   let nextId = 1;
@@ -277,6 +278,8 @@ const DomShim = (() => {
   // "&Open" marks a mnemonic (Qt draws an underline with Alt), "&&" is a literal ampersand.
   const stripMnemonic = (s) => s.replace(/&(.)/g, '$1');
 
+  const controls = DomControls({ make, get, emit, focus, text: stripMnemonic });
+
   function labelCreate(parent, text) {
     const w = make('label', 'div', parent);
     w.el.textContent = text;
@@ -458,13 +461,15 @@ const DomShim = (() => {
     'size-ne/sw': 'nesw-resize', 'size-nw/se': 'nwse-resize', 'arrow+watch': 'progress' };
   const cursorList = ['default'];
 
+  /** A tab panel must not report keys and focus changes of the controls inside it. */
+  const owns = (w, node) => !!node && w.el.contains(node) && !w.inner?.contains(node);
   function watchNavKeys(id, fn, ud) {
     const w = get(id), first = !w.cb.nav;
     setCb(id, 'nav', fn, ud);
     if (!first) return;
     w.el.addEventListener('keydown', (e) => {
       const k = DomKeys.translate(e, isMac);
-      if (!k) return;
+      if (!k || !owns(w, e.target)) return;
       const enter = k.key === KEY_RETURN || k.key === KEY_ENTER, chord = (k.mods & 2) && k.key >= 0x20 && k.key <= 0x7e;
       if (k.key === KEY_ESCAPE || chord || (enter && w.kind !== 'button')) emit(w, 'nav', k.key, k.mods);
     });
@@ -473,8 +478,8 @@ const DomShim = (() => {
     const w = get(id), first = !w.cb.focus;
     setCb(id, 'focus', fn, ud);
     if (!first) return;
-    w.el.addEventListener('focusin', (e) => { if (!w.el.contains(/** @type {Node} */ (e.relatedTarget))) emit(w, 'focus', 1); });
-    w.el.addEventListener('focusout', (e) => { if (!w.el.contains(/** @type {Node} */ (e.relatedTarget))) emit(w, 'focus', 0); });
+    w.el.addEventListener('focusin', (e) => { if (owns(w, e.target) && !owns(w, e.relatedTarget)) emit(w, 'focus', 1); });
+    w.el.addEventListener('focusout', (e) => { if (owns(w, e.target) && !owns(w, e.relatedTarget)) emit(w, 'focus', 0); });
   }
 
   // ---- public surface (used by dom_shim.cpp) ----
@@ -546,6 +551,7 @@ const DomShim = (() => {
     remove,
     setCb, watchNavKeys, watchFocus,
 
+    ...controls.api,
     ...menus.api,
     menubarAdd: (bar, id) => menus.api.menubarAdd(get(bar), id),
     menubarEnable: (bar, pos, on) => menus.api.menubarEnable(get(bar), pos, on),
@@ -598,6 +604,7 @@ const DomShim = (() => {
       ...(w.kind === 'button' || w.kind === 'label' ? { text: w.el.textContent, clipped: w.el.scrollWidth > w.el.clientWidth || w.el.scrollHeight > w.el.clientHeight } : {}),
       focus: w.el.contains(document.activeElement),
       ...(w.sb ? { max: w.sb.max, page: w.sb.page, value: w.sb.value, vertical: w.sb.vertical } : {}),
+      ...controls.dump(w),
       children: [...widgets.values()].filter((c) => c.parent === w.id).map(node),
     });
     /** @type {any} */ (window).__shim = { dump: () => [...widgets.values()].filter((w) => !w.parent).map(node), stack: () => [...stack], stats, menus: menus.dump };

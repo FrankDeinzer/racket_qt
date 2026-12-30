@@ -238,6 +238,34 @@ void shim_action_set_label(void* action, const char* label) { EM_ASM({ DomShim.a
 void shim_action_set_checked(void* action, int on) { EM_ASM({ DomShim.actionChecked($0, $1); }, action, on); }
 int shim_action_is_checked(void* action) { return EM_ASM_INT({ return DomShim.actionIsChecked($0); }, action); }
 
+// ---- gauge ----------------------------------------------------------------------------------------------------------------
+void* shim_gauge_create(void* parent_widget, int vertical, int range, int init_value)
+{
+    return HANDLE(EM_ASM_INT({ return DomShim.gaugeCreate($0, $1, $2, $3); }, parent_widget, vertical, range, init_value));
+}
+void shim_gauge_set_range(void* g_ptr, int range) { EM_ASM({ DomShim.gaugeRange($0, $1); }, g_ptr, range); }
+int shim_gauge_get_range(void* g_ptr) { return EM_ASM_INT({ return DomShim.gaugeGetRange($0); }, g_ptr); }
+void shim_gauge_set_value(void* g_ptr, int v) { EM_ASM({ DomShim.gaugeValue($0, $1); }, g_ptr, v); }
+int shim_gauge_get_value(void* g_ptr) { return EM_ASM_INT({ return DomShim.gaugeGetValue($0); }, g_ptr); }
+
+// ---- tab panel ------------------------------------------------------------------------------------------------------------
+void* shim_tab_panel_create(void* parent_widget, shim_callback_t changed_cb, void* ud)
+{
+    return HANDLE(EM_ASM_INT({ return DomShim.tabCreate($0, $1, $2); }, parent_widget, changed_cb, ud));
+}
+void* shim_tab_panel_get_tabbar_widget(void* handle) { return HANDLE(EM_ASM_INT({ return DomShim.tabBar($0); }, handle)); }
+void* shim_tab_panel_get_content_widget(void* handle) { return HANDLE(EM_ASM_INT({ return DomShim.tabContent($0); }, handle)); }
+void shim_tab_panel_append(void* handle, const char* label) { EM_ASM({ DomShim.tabAppend($0, UTF8ToString($1)); }, handle, label); }
+void shim_tab_panel_delete(void* handle, int i) { EM_ASM({ DomShim.tabDelete($0, $1); }, handle, i); }
+void shim_tab_panel_set_label(void* handle, int i, const char* label) { EM_ASM({ DomShim.tabLabel($0, $1, UTF8ToString($2)); }, handle, i, label); }
+void shim_tab_panel_set_selection(void* handle, int i) { EM_ASM({ DomShim.tabSelect($0, $1); }, handle, i); }
+int shim_tab_panel_get_selection(void* handle) { return EM_ASM_INT({ return DomShim.tabSelected($0); }, handle); }
+int shim_tab_panel_count(void* handle) { return EM_ASM_INT({ return DomShim.tabCount($0); }, handle); }
+void shim_tab_panel_set_options(void* handle, int closable, int movable, shim_nav_key_cb_t close_cb, void* close_ud, shim_nav_key_cb_t move_cb, void* move_ud)
+{
+    EM_ASM({ DomShim.tabOptions($0, $1, $2, $3, $4, $5, $6); }, handle, closable, movable, close_cb, close_ud, move_cb, move_ud);
+}
+
 // ---- appearance of controls -----------------------------------------------------------------------------------------------
 int shim_label_set_standard_icon(void* label_ptr, int kind) { EM_ASM({ DomShim.labelIcon($0, $1); }, label_ptr, kind); return 1; }
 int shim_widget_set_font(void* widget_ptr, const char* face, double size, int size_in_pixels, int bold, int italic, int underline)

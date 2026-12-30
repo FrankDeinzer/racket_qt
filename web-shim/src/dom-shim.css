@@ -7,7 +7,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 .shim-w { position: absolute; box-sizing: border-box; margin: 0; }
 .shim-measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
 .shim-window { background: #f3f4f6; outline: 1px solid #9aa1ac; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
-.shim-content, .shim-panel { overflow: hidden; }
+.shim-content, .shim-panel, .shim-tabpanel, .shim-tabcontent { overflow: hidden; }
 .shim-border { border: 1px solid #8a919c; }
 .shim-title { position: absolute; left: 0; right: 0; top: 0; height: 26px; line-height: 26px; padding: 0 34px 0 10px; box-sizing: border-box;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: #dfe2e7; color: #5c636e; cursor: default; touch-action: none; }
@@ -56,3 +56,21 @@ button.shim-button:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -
 
 .shim-icon { min-width: 48px; min-height: 48px; border-radius: 50%; justify-content: center; font-size: 32px; color: #fff; background: #2f6fd0; }
 .shim-icon-1 { background: #d08a00; } .shim-icon-2 { background: #c33; }
+
+.shim-gauge { background: #dfe2e7; border: 1px solid #9aa1ac; border-radius: 3px; overflow: hidden; }
+.shim-gauge > div { position: absolute; left: 0; bottom: 0; background: #2f6fd0; }
+.shim-gauge.shim-horizontal { min-width: 100px; min-height: 16px; } .shim-gauge.shim-horizontal > div { height: 100%; }
+.shim-gauge.shim-vertical { min-width: 16px; min-height: 100px; } .shim-gauge.shim-vertical > div { width: 100%; }
+
+/* Many tabs shrink first, then the strip scrolls (wheel, or by selecting a tab). */
+.shim-tabbar { min-height: 28px; display: flex; align-items: flex-end; overflow: hidden; touch-action: none; }
+.shim-tab { flex: 0 1 auto; min-width: 48px; box-sizing: border-box; display: flex; align-items: center; height: 26px; padding: 0 10px; border: 1px solid #b9bfc9; border-bottom: 0;
+  border-radius: 4px 4px 0 0; background: #dfe2e7; white-space: pre; cursor: default; }
+.shim-tab + .shim-tab { margin-left: -1px; }
+.shim-tab[aria-selected="true"] { height: 28px; background: #fff; }
+.shim-tab:hover:not([aria-selected="true"]) { background: #e9ebef; }
+.shim-tab-text { overflow: hidden; text-overflow: ellipsis; }
+.shim-tabbar:focus-visible { outline: none; } .shim-tabbar:focus-visible > [aria-selected="true"] > .shim-tab-text { outline: 1px dotted #2f6fd0; outline-offset: 2px; }
+.shim-tab-close { flex: none; width: 16px; margin: 0 -5px 0 6px; line-height: 16px; text-align: center; border-radius: 3px; color: #5c636e; }
+.shim-tab-close:hover { background: #c33; color: #fff; }
+.shim-tabcontent::after { content: ""; position: absolute; inset: 0; border: 1px solid #b9bfc9; pointer-events: none; z-index: 1; }
