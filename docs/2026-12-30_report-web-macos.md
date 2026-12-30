@@ -324,16 +324,16 @@ Racket-Laufzeit, C-Bibliotheken, Web- und Qt-Version sind mit Emscripten 5.0.5 n
 
 | 5.0.5, Profil `pruefung`, je 5 Läufe | Web (DOM) | Qt 6.12.1 |
 |---|---|---|
-| Seitenaufruf bis DrRacket geladen | 8,5 s (8,5–9,8) | 9,0 s (8,8–9,8) |
-| Speicher, Spitze | 1046 MB (1043–1051) | 1093 MB (1089–1099) |
+| Seitenaufruf bis DrRacket geladen (Spannen überlappen) | 8,5 s (8,5–9,8) | 9,0 s (8,8–9,8) |
+| Speicher, Spitze (Spannen getrennt) | 1046 MB (1043–1051) | 1093 MB (1089–1099) |
 | `.wasm` | 32,7 MB | 49,7 MB |
 
 **Tests Web-Version:** volle Regression mit `lehre` (19 Testprogramme einschließlich `drracket-teach` und `drracket-packages`, dazu `keys.test.mjs`); `drracket`, `-tools`, `-more`, `-teach`, `-packages` mit `pruefung`.
 Zwei Ausfälle bei vier Browsern gleichzeitig: `drracket-more` (6 Prüfungen) verliert dann Eingaben kurz nach dem Laden, mit 4.0.7 unter gleicher Last genauso, allein 3 von 3 Läufen grün.
-Einmal brauchte die Seite länger als 35 s, bis Racket überhaupt startete (Ursache nicht untersucht); die Paketprüfungen danach waren grün. In den Einzelmessungen kam das nicht vor.
+Einmal brauchte die Seite länger als 35 s, bis Racket überhaupt startete (Ursache nicht untersucht); die Paketprüfungen danach waren grün. Gegenprobe mit je 12 Starts, immer vier gleichzeitig: 5,5–6,6 s mit 4.0.7, 5,6–6,5 s mit 5.0.5, nicht wieder aufgetreten.
 
-**Tests Qt 6.12.1** (`qt-shim/wasm/test/drracket-qt.mjs`, neu, 3 von 3 Läufen): Start, Tippen, Run, Kopieren und Einfügen, zweite Datei über den Dateidialog, Drucken in eine PDF-Datei; Menü nach Aufnahme.
-Prüfungsseite `exam-host.html`: lädt, Tippen und Run im Bereich „Racket“. Die Bereiche „Abgabe“ und „Doku“ sind nicht geprüft, SEB auch nicht.
+**Tests Qt 6.12.1** (`qt-shim/wasm/test/drracket-qt.mjs`, neu, 3 von 3 Läufen): Start, Tippen, Run, Kopieren und Einfügen, Drucken in eine PDF-Datei. Zweite Datei über den Dateidialog, zweimal mit Cmd+O und einmal mit File → „Open…“ geöffnet.
+Prüfungsseite `exam-host.html` (`qt-shim/wasm/test/exam-host.mjs`, neu, 2 von 2 Läufen, mit Qt 6.11.3 gleich): Tippen und Run, Kopieren von „Racket“ nach „Abgabe“ und zurück. Das Einfügen in Racket löst der Test selbst aus, Headless-Chrome tut es dort nicht. „Doku“ ist nicht geprüft, im Build liegt keine; SEB auch nicht.
 
 **Builds:** `web-shim/build/dom-94-em5-pruefung`, `web-shim/build/dom-94-em5-lehre`, `qt-shim/build/wasm-94-qt612`. Der Stand 4.0.7 bleibt vollständig erhalten (HACKING §87, „Emscripten 5.0.5“).
 
