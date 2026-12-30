@@ -244,6 +244,45 @@ Der Patch in `package-patches/` ist gegen den Paketstand 9.3 auf Anwendbarkeit g
 
 **Prüfungsversion** (`qt-shim/build/wasm-drracket`): unverändert (Prüfsumme vorher/nachher gleich), enthält beide Fehler weiterhin. Für Qt ist nur eine Kopie mit ausgetauschtem Datenpaket geprüft; neu linken geht auf diesem Mac nicht, das Qt-WASM-Kit 6.11.2 ist nicht mehr installiert.
 
+## Phase 9 — Racket 9.4 und Lehrpakete
+
+Die Browser-Version baut jetzt mit Racket 9.4, regulär über den Orchestrator des Forks. Neu im Image: `htdp-lib`, `plot-lib`, `plot-gui-lib`.
+
+**Ergebnis:** Alle bisherigen DOM-Tests sind mit 9.4 grün (Tabelle in Phase 6–8, dazu `print` 10 und `drracket-tabs` 5), der neue Dauertest `drracket-teach.mjs` mit 14 Prüfungen auch. Auf dem Weg dahin waren drei Paket-Patches nötig, einer davon behebt einen Absturz, den auch die Prüfungsversion hat.
+
+| Fehler | Ursache | betrifft 9.3-Image | Fix |
+|---|---|---|---|
+| DrRacket startet nicht | 9.4 sucht beim Start eine `racket`-Programmdatei | nein | `find-exe-optional.patch` |
+| Programm bricht beim ersten JPEG ab (`function signature mismatch`) | falsche Rückgabetypen in der JPEG-Bindung von `racket/draw` | **ja**, auch in der Prüfungsversion nachgestellt: DrRacket bleibt stehen, nur Neuladen hilft | `jpeg-result-types.patch` |
+| `#lang htdp/bsl` findet seinen Reader nicht | DrRacket löscht Bytecode von Paketen ohne Quelltext | nicht sichtbar, die Lehrsprachen fehlen dort | `keep-zo-without-source.patch` |
+| Start mit „No language chosen“ | übliches Verhalten bei mehreren Sprachen | nein | Voreinstellung in `drracket-main.rkt` |
+
+| Messung (Headless-Chrome, je drei Läufe, ohne Parallellast) | 9.3 (`dom-fix`) | 9.4, gleiche Pakete | 9.4 mit Lehrpaketen (`dom-94`) |
+|---|---|---|---|
+| Datenpaket | 167,9 MB | 169,3 MB | 197,3 MB |
+| `.wasm` | 32,7 MB | 32,8 MB | 32,8 MB |
+| DrRacket geladen (Median) | 5,3 s | 5,5 s | 6,0 s |
+| Speicher des Browser-Prozesses, Spitze (Median) | 1656 MB | 1661 MB | 1707 MB |
+
+| Programm in DrRacket, Speichergrenze 128 MB | erster Run | zweiter Run |
+|---|---|---|
+| `(+ 1 2)` | 0,3 s | 0,3 s |
+| `htdp/matrix` | 0,5 s | 0,4 s |
+| `2htdp/image` | 1,0 s | 1,0 s |
+| `big-bang` bis zum Fenster (Tick und Taste kommen an) | 2,0 s | – |
+| `#lang htdp/bsl` mit `check-expect` | 2,1 s | – |
+| `plot` | 5,9 s | 3,0 s |
+
+Der Stepper der Lehrsprachen läuft ebenfalls. Die Aufnahmen sind gesichtet.
+
+**Qt-Gegenprobe** (Qt 6.11.3, Emscripten 4.0.7, `qt-shim/build/wasm-94`): startet, Run und Öffnen einer zweiten Datei je 3 von 3 Läufen ohne Fehler. Mehr ist mit Qt nicht geprüft; der Build ist der Vergleichspunkt für den Umstieg auf Qt 6.12.1.
+**Desktop:** gemergte `gui-lib` mit nativem Racket 9.4: Smoke 4/4 mit und ohne `PLT_QT`, fünf Audits 24/24.
+**Druck in Firefox** (`dom-fix`): vom Nutzer geprüft und in Ordnung (Größe, Text, Zeilennummern, Bild).
+
+**Unverändert:** `qt-shim/build/wasm-drracket`, `web-shim/build/dom` und `dom-fix` (1656 Dateien, Prüfsummen vorher und nachher gleich). Racket-Installation des Macs nicht angefasst.
+**Offen:** SEB, Safari und Windows mit `dom-94`; Push der Branches `qt-backend-9.4` und `qt-wasm-9.4`, danach die Submodul-Zeiger. Bis dahin zeigt der Umbrella noch auf die 9.3-Stände. Windows und Linux bleiben auf 9.3 und `qt-backend`.
+Unter starker Fremdlast geht Eingabe verloren, die kurz nach dem Laden kommt, bevor das Hauptfenster aufgebaut ist; mit dem 9.3-Image genauso.
+
 ## Bewertung
 
 - **Der Ansatz trägt**, jetzt am echten DrRacket belegt und ohne Eingriff in Racket.

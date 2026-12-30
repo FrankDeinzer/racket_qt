@@ -9201,6 +9201,8 @@ Auflösungswechsel. Reiner Racket-Code (ohne Rebuild wirksam): `put-file`-Extens
 
 ## §85 — WebAssembly: Fork, Toolchain, erster Racket-9.3-WASM-Build (macOS, 2026-10-15)
 
+> **Seit 2026-12-30 baut die Browser-Version mit Racket 9.4** (Abschnitt „Racket 9.4“ am Ende von §87). Der Text hier beschreibt den Stand 9.3.
+
 Studie und Messwerte: `docs/2026-10-15_report-wasm-macos.md`. Hier nur das, was man zum Nachbauen und für
 die Fehlersuche braucht.
 
@@ -9621,3 +9623,38 @@ node qt-shim/wasm/tools/serve.mjs web-shim/build/dom 8099                       
   Baums legen und mit `-DIMAGE_TREE=<Kopie>` bauen. Taugt für Änderungen, die keine exportierten Makros oder Namen betreffen. Der volle Weg (§85.4) braucht Racket 9.3 auf dem Host und für Qt das WASM-Kit 6.11.2; beides fehlt seit Ende 2026 auf dem Mac.
 
 **Offener Fehler in `wx/qt/canvas.rkt` (alle Plattformen).** Beim Loslassen kehrt `mouse-cb` alle drei Tastenzustände um, `left-up` meldet daher Mitte und Rechts als gedrückt. Mit Qt-WASM bestätigt, Fix offen.
+
+### Racket 9.4 (macOS, 2026-12-30)
+
+Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wasm-9.4`. `qt-backend` und `qt-wasm` bleiben auf 9.3, Windows und Linux arbeiten weiter damit. `third_party/draw` wird nicht gebraucht: das Image nimmt
+`draw-lib` aus dem Release-Katalog plus `package-patches/draw-lib`. Einzelheiten zum Fork: `build-wasm.md`, letzter Abschnitt.
+
+**Ablauf ohne Netz-Klone** (Quelltag `v9.4` muss in `.work/racket` liegen):
+1. `upstream.lock` auf Tag und Katalog setzen, `raco make build/main.rkt` (sonst stört Bytecode des alten Host-Racket). `main.rkt sync` nicht benutzen, es kontaktiert GitHub.
+2. In `.work/racket`: `git checkout --detach v9.4`, `reset --hard`, `clean -ffdx`. Vorher `racket/src/build-*-em`, `pkgconfig-em` und `.wasm-cache` sichern und danach zurückkopieren, sonst werden alle C-Bibliotheken neu geladen und gebaut.
+3. pb-Bootdateien lokal erzeugen: in `racket/src/ChezScheme` `racket ../rktboot/main.rkt --machine pb` (2:15 min, auf dem unveränderten Baum). Ersetzt den Klon von `racket/pb`.
+4. `racket build/main.rkt apply`, Host-Chez bauen, `--scheme` immer angeben. Dann weiter wie in `qt-shim/wasm/README.md`. Dauer hier: Host-Chez und Laufzeit etwa 30 min, Paketsatz 6–9 min, Qt- und DOM-Link zusammen 2 min.
+
+**Zurück auf 9.3:** `.work/racket-9.3` ist eine vollständige Kopie. Zum Bauen die Verzeichnisse tauschen (die `.pc`-Dateien enthalten absolute Pfade) und die 9.3-Branches auschecken. Ein Host-Racket 9.3 fehlt auf diesem Mac.
+**`web-shim/build/dom` und `dom-fix` nicht neu bauen**, sie verbänden sonst das 9.3-Image mit der 9.4-Laufzeit. Chez meldet in beiden Versionen dieselbe Nummer, der Fehler fiele nicht sofort auf.
+
+**Was von der Emscripten-Version abhängt** (für den Wechsel auf Qt 6.12.1 / Emscripten 5.0.5):
+
+| Stelle | Was zu tun ist |
+|---|---|
+| Zwischenstände des Forks | **Nicht nach Emscripten-Version getrennt.** Weder Build-Schlüssel (`build/cache.rkt`) noch Zustand der C-Bibliotheken (`wasm-deps/deps.sh`) enthalten sie. In `.work/racket` `racket/src/build` und `racket/src/build-*-em` sowie `.work/runtime-cache` entfernen, sonst werden alte Objekte weiterbenutzt |
+| `sdk-cache`, `pkg-catalog`, `consume-work`, Quellarchive in `.wasm-cache` | unabhängig, reiner `tpb32l`-Bytecode bzw. Quelltext |
+| Gepinnte Version | im Fork nirgends (auch nicht in `toolchain.rkt`/`config.rkt`), gilt das aktive emsdk. Nur Qt prüft exakt. Kommentare nennen 4.0.7: `qt-shim/wasm/CMakeLists.txt`, `README.md`, `web-shim/CMakeLists.txt` |
+| Umgehung für 4.0.7 | `wasm-deps/deps/glib.sh`: `ppoll()` deklariert, aber nicht vorhanden |
+| Zu prüfen | `-sEXPORTED_RUNTIME_METHODS` (`web-shim/CMakeLists.txt`, `qt-shim/wasm/CMakeLists.txt`, `build.zuo.patch`), Ausgabeformat von `file_packager.py` (`unpack-share.py`, `unpack-module-data.py` lesen es), `libffi.m4.patch` und die `rktio_*`-Patches |
+| Eigene Builds | `wasm-94` und `dom-94` in neue Verzeichnisse, nicht über die alten |
+
+**Neue Fallen**
+- **`function signature mismatch` beendet das ganze Programm.** WASM prüft bei jedem FFI-Aufruf den Funktionstyp, auch den Rückgabetyp; nativ ist ein falsches `_void` folgenlos. `racket/draw` hatte sieben solche Stellen in der JPEG-Bindung:
+  **Im 9.3-Image, also auch in der Prüfungsversion, stürzt jedes Laden oder Speichern eines JPEG ab.** Fix: `package-patches/draw-lib/jpeg-result-types.patch`. Suche: DOM-Build mit `-DCMAKE_EXE_LINKER_FLAGS=--profiling-funcs`, in `racket_dom.js` den Stack
+  ausgeben; DrRacket-Werkzeuge einzeln laden mit `PLTONLYTOOL=stepper`.
+- **DrRacket löscht Bytecode ohne Quelle.** Der Compile-Manager entfernt `.zo`-Dateien, zu denen keine Quelle existiert. Im Image fehlen Paketquellen absichtlich. Es trifft nur die Instrumentierung `test-coverage`, die Vorgabe aller `#lang htdp/*`. Fix: `keep-zo-without-source.patch`.
+- **DrRacket 9.4 verlangt beim Start eine `racket`-Programmdatei** (`find-exe`, für „Run program in separate process“). Fix: `find-exe-optional.patch`. Die Option selbst kann im Browser nicht funktionieren.
+- **Mit `htdp-lib` startet DrRacket ohne gewählte Sprache.** `drracket-main.rkt` setzt deshalb „Determine language from source“ als Voreinstellung.
+- Lehrsprachen zeigen unten rechts im Editor eine große Beschriftung mit eigenem Menü. Tests klicken links.
+- CMake bemerkt geänderte Dateien im Image-Baum nicht, nur neue oder fehlende: `payload.js` und `payload.data` vorher löschen.

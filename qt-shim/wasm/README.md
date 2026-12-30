@@ -76,7 +76,7 @@ racket build/main.rkt app ../../qt-shim/wasm/app --dest <out> --racket /opt/home
 # 2. Nutzlast entpacken (share.data + share.data.js -> Dateibaum)
 python3 qt-shim/wasm/tools/unpack-share.py <out>/share.data.js <out>/share.data <tree>
 # 2b. Tool-Cache (ohne ihn startet DrRacket OHNE Check Syntax/Debug/Macro Stepper, HACKING §85.19)
-racket qt-shim/wasm/tools/make-info-cache.rkt "/Applications/Racket v9.3/share" <tree>
+racket qt-shim/wasm/tools/make-info-cache.rkt "/Applications/Racket v9.4/share" <tree>
 # 3. Modul linken, mit Nutzlast und Programm
 ~/Qt/6.11.2/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B build/wasm -G Ninja -DCMAKE_MAKE_PROGRAM=<ninja> \
     -DQT_HOST_PATH=$HOME/Qt/6.11.2/macos -DCMAKE_BUILD_TYPE=Release \
@@ -85,6 +85,8 @@ cmake --build build/wasm
 # 4. Test (Klicks nach dem Laden, ~12 s)
 CLICK_AT="549,38;549,38" CLICK_AFTER=12 EXTRA_WAIT=5 node qt-shim/wasm/tools/serve-and-run.mjs build/wasm racketqt_wasm.html /tmp/out 200
 ```
+
+Host-Racket, Fork (`qt-wasm-9.4`) und `gui-lib` (`qt-backend-9.4`) müssen dieselbe Racket-Version haben, seit 2026-12-30 ist das 9.4. Ablauf ohne Netz-Klone und Rückweg auf 9.3: HACKING §87, „Racket 9.4“.
 
 Nach jedem App-Build die `.zo` je Paket im entpackten Image zählen (`gui-lib` ≈ 424): Fehlt Bytecode, kompiliert Racket zur Laufzeit
 und `racket/gui/base` braucht ~90 s statt 0,6 s.

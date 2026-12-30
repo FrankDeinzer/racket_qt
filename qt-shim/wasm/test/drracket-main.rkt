@@ -1,5 +1,5 @@
 ;; Start the real DrRacket inside the combined Qt+Racket WASM module (HACKING §85.14).
-(require ffi/unsafe racket/class racket/gui/base net/sendurl)
+(require ffi/unsafe racket/class racket/file racket/gui/base net/sendurl string-constants)
 (define t0 (current-inexact-milliseconds))
 ;; Debug output only with ?qtdebug in the page URL (main.cpp then sets PLT_QT_DEBUG).  Real errors are always printed.
 (define (debug-log fmt . args) (when (getenv "PLT_QT_DEBUG") (apply eprintf fmt args)))
@@ -57,6 +57,13 @@
      (open-url (cond [(regexp-match #rx"^https?://docs\\.racket-lang\\.org/(.*)$" target)
                       => (lambda (m) (string-append "doc/" (cadr m)))]
                      [else target])))))
+
+;; With the teaching languages in the image DrRacket would start with "No language chosen": no colors, no check of the program and no tools in
+;; the toolbar before the first Run.  Start with "Determine language from source" as without them.  The form is what DrRacket saves itself:
+;; (<position of the language> <settings>); #f as settings gives the defaults.  A saved choice is kept.
+(let ([key 'plt:framework-pref:drracket:language-settings])
+  (unless (get-preference key)
+    (put-preferences (list key) (list (list (list (string-constant module-language-name)) #f)))))
 
 (dynamic-require 'drracket/drracket #f)
 (printf "DRRACKET-LOADED ~a ms\n" (round (- (current-inexact-milliseconds) t0)))

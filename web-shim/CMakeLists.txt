@@ -1,16 +1,17 @@
-# Racket CS 9.3 + the DOM shim in one WASM module, without Qt (docs/2026-12-30_prompt.md). Derived from qt-shim/wasm/CMakeLists.txt;
+# Racket CS 9.4 + the DOM shim in one WASM module, without Qt (docs/2026-12-30_prompt.md). Derived from qt-shim/wasm/CMakeLists.txt;
 # the Racket inputs come from the fork's build tree, the shim_* contract from qt-shim/src/shim.cpp.
 #
 #   source ~/emsdk/emsdk_env.sh        # 4.0.7: the version the Racket objects were built with
-#   python3 -I web-shim/tools/unpack-module-data.py <old>.js <old>.data web-shim/build/image
-#   emcmake cmake -S web-shim -B web-shim/build/dom -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build web-shim/build/dom
+#   python3 -I web-shim/tools/unpack-module-data.py <qt-build>/racketqt_wasm.js <qt-build>/racketqt_wasm.data web-shim/build/image-94
+#   emcmake cmake -S web-shim -B web-shim/build/dom-94 -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build web-shim/build/dom-94
+# The image tree and the fork's .work/racket must have the same Racket version. Do not rebuild build/dom and build/dom-fix (9.3 images, HACKING §87).
 cmake_minimum_required(VERSION 3.21)
 project(racket_dom LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 
 get_filename_component(TOP "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(FORK "${TOP}/third_party/racket-wasm-backend" CACHE PATH "racket-wasm-backend checkout with a finished build under .work/")
-set(IMAGE_TREE "${CMAKE_CURRENT_LIST_DIR}/build/image/tree" CACHE PATH "Racket file tree (boot files, collects, share, pkgs)")
+set(IMAGE_TREE "${CMAKE_CURRENT_LIST_DIR}/build/image-94/tree" CACHE PATH "Racket file tree (boot files, collects, share, pkgs)")
 set(RS "${FORK}/.work/racket/racket/src")
 set(RC "${RS}/build/cs/c")
 foreach(f "${RC}/boot.o" "${RC}/wasm-deps/.wasm-deps-linkflags.txt" "${IMAGE_TREE}/racket.boot")

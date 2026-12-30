@@ -16,6 +16,8 @@ Details: `docs/2026-12-30_report-web-macos.md`, `docs/HACKING.md` §87, Plan `do
 - **Offen:** Test in Safari, SEB, Windows; Entscheidung über `wx/web`. Fehler in Racket: `wx/qt/canvas.rkt` Tastenzustände beim Loslassen der Maus.
 - **Behoben (lokal committet, neues Image `web-shim/build/image-fix`, DOM-Build `web-shim/build/dom-fix`):** Druck auf 24 % und ohne Text (`wx/qt/printer-dc.rkt`), „Internal Error“ beim Öffnen einer zweiten Datei
   (Patch für `drracket-core-lib`). Die Prüfungsversion hat beide Fehler noch. Submodul-Zeiger noch nicht nachgezogen (erst nach dem Push der Submodule).
+- **Browser-Version auf Racket 9.4 umgestellt** (Report Phase 9, HACKING §87 „Racket 9.4“): gui-Branch `qt-backend-9.4`, Fork-Branch `qt-wasm-9.4`, beide nur lokal. DOM-Build `web-shim/build/dom-94`, Qt-Vergleichsbuild `qt-shim/build/wasm-94`.
+  Neu im Image: `htdp-lib`, `plot`. Alle DOM-Tests grün. Dabei gefunden: **jedes JPEG lässt das 9.3-Image abstürzen, auch die Prüfungsversion**; in 9.4 behoben. Windows und Linux bleiben auf 9.3 und `qt-backend`. Nächster Schritt: Qt 6.12.1 mit Emscripten 5.0.5.
 - **Achtung, dieser Mac:** Racket ist jetzt 9.4, die Verknüpfung von `gui-lib` auf den Fork fehlt (nur Desktop-`PLT_QT` betroffen).
 
 ---
