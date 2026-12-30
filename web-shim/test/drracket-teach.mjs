@@ -54,7 +54,9 @@ export async function run(t) {
   // JPEG: a wrong result type in the binding of racket/draw ended the whole program (package-patches/draw-lib/jpeg-result-types.patch)
   if (await twice('jpeg', '(require racket/draw)\n(define b (read-bitmap (collection-file-path "xml-box.jpg" "icons")))\n(define o (open-output-bytes))\n(list "jpeg" (send b get-width) (send b save-file o (quote jpeg)))')) t.check('JPEG: loaded and saved', /"jpeg" 17 #t/.test(await copyAll()));
   if (await twice('matrix', '(require htdp/matrix)\n(define m (rectangle->matrix (list (list 11 22) (list 33 44))))\n(list "ref" (matrix-ref m 1 0) (matrix-rows m))')) t.check('htdp/matrix: values', /"ref" 33 2/.test(await copyAll()));
-  if (await twice('plot', '(require plot)\n(plot (function sin -3 3 #:color (list 230 20 30) #:width 3))')) { const c = await pixels(230, 20, 30); t.check('plot: curve in the REPL', c > 500, c); }
+  const image = JSON.parse(await t.js(`new TextDecoder().decode(Module.FS.readFile('/profile.json'))`));
+  if (!image.selected.includes('plot-gui-lib')) console.log(`SKIP plot: not in profile ${image.profile}`);
+  else if (await twice('plot', '(require plot)\n(plot (function sin -3 3 #:color (list 230 20 30) #:width 3))')) { const c = await pixels(230, 20, 30); t.check('plot: curve in the REPL', c > 500, c); }
 
   // big-bang: the tick counts, a key adds 1000, q ends it
   await define('#lang racket\n(require 2htdp/universe 2htdp/image)\n(list "world" (big-bang 0 [name "bang"] [on-tick add1 1/10] [on-key (lambda (w k) (cond [(key=? k "a") (+ w 1000)] [(key=? k "q") (stop-with w)] [else w]))]\n  [to-draw (lambda (w) (overlay (text (number->string w) 24 "black") (rectangle 200 100 "solid" (color 40 200 90))))]))\n');
