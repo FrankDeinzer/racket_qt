@@ -9605,4 +9605,11 @@ node qt-shim/wasm/tools/serve.mjs web-shim/build/dom 8099                       
 - **Leerlauf-CPU** von Headless-Chrome immer gegen eine leere Seite messen (allein ≈ 10 %).
 - `measureUserAgentSpecificMemory` zählt den geteilten Heap offenbar je Thread, RSS ist aussagekräftiger.
 
+**DrRacket.** `http://localhost:8099/index.html?prog=drracket-main.rkt&max` startet das echte DrRacket (`max`: Hauptfenster füllt die Seite). Weitere Dateien: `dom-controls.js` (gauge, Tabs),
+`dom-lists.js` (check/radio/choice/slider/list/group), `dom-files.js` (Dateidialog). Weitere Tests: `controls`, `lists`, `files`, `drracket`, `drracket-tools`. 152 von 210 Funktionen echt, der Rest meldet `STUB <name>`.
+- Ein Stub, auf dessen Antwort Racket wartet, blockiert dauerhaft (Dateidialog: Hauptfenster gesperrt). Neue `*_dialog_*`-Stubs müssen mindestens „abgebrochen“ melden.
+- Container mit fremdem Inhalt (`tab-panel%`) dürfen Tasten und Fokus nur für die eigene Leiste melden (`inner`/`owns`), sonst kommt jede Taste doppelt an.
+- Racket bestätigt eine vom Shim gemeldete Fenstergröße mit einem eigenen Aufruf. Beim Maximieren darf das nicht als neue Normalgröße gelten.
+- Ein leeres Label braucht eine Zeilenhöhe, sonst überlagern sich Texte (Suchleiste).
+
 **Offener Fehler in `wx/qt/canvas.rkt` (alle Plattformen).** Beim Loslassen kehrt `mouse-cb` alle drei Tastenzustände um, `left-up` meldet daher Mitte und Rechts als gedrückt. Mit Qt-WASM bestätigt, Fix offen.

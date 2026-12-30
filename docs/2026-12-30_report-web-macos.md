@@ -1,6 +1,6 @@
 # Report 2026-12-30 (macOS): Spike DOM-Shim
 
-Zu `docs/2026-12-30_prompt.md`. Stand: **alle Phasen umgesetzt, Gates 0–2 und 4 bestanden, Gate 3 im automatischen Teil.** Offen ist der Handtest mit echter Tastatur, davon hängt die Entscheidung in Abschnitt „Bewertung“ ab.
+Zu `docs/2026-12-30_prompt.md`. Stand: **alle Phasen umgesetzt, danach auf DrRacket erweitert (Phase 6): das echte DrRacket läuft ohne Qt im Browser.** Tastatur vom Nutzer von Hand bestätigt; offen sind Safari, SEB, Firefox und Windows.
 
 ## Sync
 Vorher per Fast-Forward aktualisiert: Umbrella `b00b0fc` → `35a3f98`, gui `68746adc` → `64a1e7ef`. `draw` und `racket-wasm-backend` waren aktuell.
@@ -145,6 +145,8 @@ Dazu geprüft: Häkchen, Untermenüs, Kontextmenü mit Abbruch, Pfeiltasten, Mne
 
 ## Phase 5 — was für mehr als den Spike fehlt
 
+(Stand vor Phase 6.)
+
 Gezählt mit `phase5.mjs` auf einer Wegwerf-Kopie, in der `get(0)` in `dom-shim.js` ein leeres Ersatz-Widget liefert (nicht im Repo). Ohne sie bricht `kitchen-sink.rkt` am ersten fehlenden Element (`tab-panel%`) ab.
 
 - **`kitchen-sink.rkt`:** läuft durch, 15 `CHK` OK, 9 FAIL. Alle neun liegen an fehlenden Elementen: `choice%`, `slider%`, `gauge%`, `radio-box%`, `list-box%`, `tab-panel%`. `check-box%` ist ebenfalls Stub,
@@ -152,13 +154,43 @@ Gezählt mit `phase5.mjs` auf einer Wegwerf-Kopie, in der `get(0)` in `dom-shim.
 - **DrRacket:** zeigt den Startbildschirm und bleibt dort, weil `gauge%` fehlt. Weiter lässt sich ohne `gauge%` nicht zählen. Nach der Messung aus Phase 0 braucht der Start danach vor allem `tab-panel%`.
 - Von den 130 Stubs entfallen auf diese Elemente und `group-box-panel%` 53, auf mehrspaltige Listen 24, auf Drucken 11 und auf GL 8. Dazu kommen Datei-Dialoge, Bilder auf Buttons/Labels und in der Zwischenablage.
 
+## Phase 6 — DrRacket (nach dem Spike, auf Wunsch des Nutzers)
+
+152 von 210 Funktionen echt. `wx/qt`, gui, draw und das Image sind weiter unverändert.
+
+**Neu:** `gauge%`, `tab-panel%` (Schließen, Umsortieren), `check-box%`, `radio-box%`, `choice%`, `slider%`, `list-box%` (eine Spalte), `group-box-panel%`, Dateidialog über dem Dateisystem im Speicher,
+Bilder auf Buttons und Labels, Label-Farbe, eigene Mauszeiger, Maximieren/Vollbild. `?max` lässt das erste Fenster mit Menüleiste die Seite füllen.
+
+**In DrRacket geprüft:** Start (geladen nach 5,5–6 s), Tippen, Run, REPL, Tabs, Speichern unter, Rückfrage beim Schließen, Suchleiste, alle zehn Seiten der Einstellungen, Check Syntax, Macro Stepper,
+Debugger-Ansicht (Einzelschritte nicht), Fehlermeldungen, Programm mit eigenem `racket/gui`-Fenster. Taste bis Bild im Median 26 ms, Maximum 53 ms.
+
+| Test | Ergebnis |
+|---|---|
+| `controls` (gauge, Tabs) | 29 PASS |
+| `lists` (übrige Elemente) | 37 PASS |
+| `files` (Dateidialog, Bilder, Maximieren) | 30 PASS |
+| `drracket` / `drracket-tools` | 14 / 10 PASS |
+| `phase5` (`kitchen-sink.rkt`, unveränderter Shim) | 24 `CHK` OK, 0 FAIL |
+| frühere Tests | weiter grün |
+
+Gegenproben: sechs Fehler eingebaut, alle erkannt; zwei davon erst nach geschärftem Test.
+
+**Entscheidungen**
+- Die Liste von `choice%` ist ein Menü aus `dom-menus.js`, kein `<select>`: gleiches Aussehen in jedem Browser, kein Fokuswechsel, mit dem Testtreiber bedienbar.
+- Der Dateidialog ist ein gewöhnliches Shim-Fenster. Als Stub hätte er das Hauptfenster dauerhaft gesperrt, weil `wx/qt` auf seine Antwort wartet.
+- Minimieren bleibt ohne Wirkung, es gäbe keine Stelle zum Zurückholen.
+
+**Unterschied zur Qt-Version:** Nach dem Start steht der Cursor in der REPL statt im Editor. DrRacket verlangt das selbst (`main.rkt`, `make-basic`: letzter Fokuswunsch ist das Interactions-Fenster); unter Qt-WASM
+landet er trotzdem im Editor. Wer das alte Verhalten will, setzt den Fokus in `drracket-main.rkt`.
+
+**Fehlt noch (58 Stubs):** Listen mit mehreren Spalten (24, z. B. Package Manager), Drucken (11), `'gl`-Canvas (8), Bilder in der Zwischenablage, Dateien ins Fenster ziehen, Signalton. `2htdp/*` fehlt im Image, nicht im Shim.
+
 ## Bewertung
 
-- **Technisch trägt der Ansatz.** `wx/qt` läuft unverändert auf DOM-Elementen: Fenster, Editor, Menüs, modale Dialoge und Zwischenablage. Auf keiner Ebene war ein Eingriff in Racket nötig.
-- **Gleichauf mit Qt-WASM** bei Tippen, Zeichnen und Leerlauf. **Besser:** `.wasm` 32,7 statt 45,6 MB, kein Qt-Kit im Build, Oberfläche als prüfbare DOM-Elemente, Tastenlogik mit Unit-Tests.
-- **Noch unbelegt:** echte deutsche Tastatur, Safari/WebKit, Firefox, SEB, Windows. Das ist das größte Risiko.
-- **Empfehlung:** erst der Handtest (Prompt §7), dann `wx/web`. Fällt er durch, bleibt es bei Qt-WASM. Die nächste Prüfung läuft in jedem Fall mit Qt-WASM.
-- **Naheliegender nächster Schritt danach:** `gauge%` und `tab-panel%`, dann DrRacket selbst.
+- **Der Ansatz trägt**, jetzt am echten DrRacket belegt und ohne Eingriff in Racket.
+- **Gleichauf mit Qt-WASM** bei Tippen, Zeichnen und Leerlauf (Phase 2). **Besser:** `.wasm` 32,7 statt 45,6 MB, kein Qt-Kit im Build, Oberfläche als prüfbare DOM-Elemente.
+- **Noch unbelegt:** Safari/WebKit, SEB, Firefox, Windows. Die nächste Prüfung läuft deshalb mit Qt-WASM.
+- **Empfehlung:** DrRacket mit dem DOM-Shim im SEB ausprobieren. Klappt das, `wx/web` als eigenes Backend anlegen und die Qt-Sonderfälle dort weglassen.
 
 ## Befunde nebenbei
 - **Fehler in `wx/qt/canvas.rkt` (alle Plattformen, nicht behoben):** Beim Loslassen einer Maustaste kehrt `mouse-cb` alle drei Tastenzustände um. `left-up` meldet deshalb die mittlere und die rechte Taste
@@ -166,6 +198,9 @@ Gezählt mit `phase5.mjs` auf einer Wegwerf-Kopie, in der `get(0)` in `dom-shim.
 - **Qt 6.11.2 WASM ist auf diesem Mac nicht mehr installiert**, vorhanden ist 6.11.3. Es verlangt ebenfalls Emscripten 4.0.7; `qt-shim/wasm` baut und läuft damit
   (`hello-gui`, `canvas-editor`, `kitchen-sink` alle `CHK` OK, DrRacket startet). Die Prüfungsversion in `qt-shim/build/wasm-drracket/` ist unverändert der Stand vom 16.10.
   Die Pfade in `qt-shim/wasm/README.md` und HACKING §85 nennen noch 6.11.2.
+
+- **Racket auf diesem Mac ist jetzt 9.4** (`/Applications/Racket v9.4`), 9.3 ist weg. `racket/gui` kommt dort aus der mitgelieferten `gui-lib`, die Verknüpfung auf `third_party/gui` gibt es nicht mehr:
+  `PLT_QT=1` auf dem Desktop greift hier erst nach neuer Verknüpfung (Nutzer, Regel 9). Der WASM-Build ist nicht betroffen.
 
 ## Geänderte und neue Dateien
 - Neu: `web-shim/` (`CMakeLists.txt`, `src/`, `tools/`, `test/`). `web-shim/build/` ist gitignored.

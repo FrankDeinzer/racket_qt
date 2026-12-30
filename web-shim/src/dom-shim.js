@@ -270,7 +270,6 @@ const DomShim = (() => {
   let startMaximized = new URLSearchParams(location.search).has('max');
   function firstPlace(w) {
     w.win.placed = true;
-    if (startMaximized && w.win.bar) { startMaximized = false; fill(w, true, false); return; }
     const o = widgets.get(w.win.owner), a = widgets.get(active);
     if (o && !o.hidden) { centre(w, o); return; }
     layoutWindow(w, a ? a.x + 24 : 0, a ? a.y + 24 : 0, w.w, w.h);
@@ -289,6 +288,7 @@ const DomShim = (() => {
   function setWindowShown(w, on) {
     if (on === !w.hidden) return;
     if (!w.win.float) menus.close();
+    if (on && startMaximized && w.win.bar) { startMaximized = false; fill(w, true, false); }
     if (on && !w.win.placed) firstPlace(w);
     setShown(w, on);
     if (on) { raise(w); return; }
