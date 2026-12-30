@@ -1,18 +1,18 @@
 # Racket CS 9.4 + the DOM shim in one WASM module, without Qt (docs/2026-12-30_prompt.md). Derived from qt-shim/wasm/CMakeLists.txt;
 # the Racket inputs come from the fork's build tree, the shim_* contract from qt-shim/src/shim.cpp.
 #
-#   source ~/emsdk/emsdk_env.sh        # 4.0.7: the version the Racket objects were built with
-#   racket web-shim/tools/make-image.rkt pruefung      # the file tree for one profile of web-shim/packages.rktd: pruefung or lehre
-#   emcmake cmake -S web-shim -B web-shim/build/dom-94-pruefung -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMAGE_TREE=$PWD/web-shim/build/image-94-pruefung/tree
-#   cmake --build web-shim/build/dom-94-pruefung
-# The image tree and the fork's .work/racket must have the same Racket version. Do not rebuild build/dom, build/dom-fix (9.3) and build/dom-94 (HACKING §87).
+#   source ~/emsdk-5.0.5/emsdk_env.sh        # the version the Racket objects in .work/racket were built with
+#   racket web-shim/tools/make-image.rkt --out web-shim/build/image-94-em5-pruefung/tree pruefung      # profile of web-shim/packages.rktd: pruefung or lehre
+#   emcmake cmake -S web-shim -B web-shim/build/dom-94-em5-pruefung -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMAGE_TREE=$PWD/web-shim/build/image-94-em5-pruefung/tree
+#   cmake --build web-shim/build/dom-94-em5-pruefung
+# The image tree and the fork's .work/racket must have the same Racket version. Do not rebuild build/dom, build/dom-fix (9.3) and build/dom-94* without em5 (4.0.7) (HACKING §87).
 cmake_minimum_required(VERSION 3.21)
 project(racket_dom LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 
 get_filename_component(TOP "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(FORK "${TOP}/third_party/racket-wasm-backend" CACHE PATH "racket-wasm-backend checkout with a finished build under .work/")
-set(IMAGE_TREE "${CMAKE_CURRENT_LIST_DIR}/build/image-94-pruefung/tree" CACHE PATH "Racket file tree of one profile, from tools/make-image.rkt")
+set(IMAGE_TREE "${CMAKE_CURRENT_LIST_DIR}/build/image-94-em5-pruefung/tree" CACHE PATH "Racket file tree of one profile, from tools/make-image.rkt")
 set(RS "${FORK}/.work/racket/racket/src")
 set(RC "${RS}/build/cs/c")
 foreach(f "${RC}/boot.o" "${RC}/wasm-deps/.wasm-deps-linkflags.txt" "${IMAGE_TREE}/profile.json")
@@ -20,6 +20,11 @@ foreach(f "${RC}/boot.o" "${RC}/wasm-deps/.wasm-deps-linkflags.txt" "${IMAGE_TRE
     message(FATAL_ERROR "Missing ${f} (see the header of this file and docs/HACKING.md §85.4)")
   endif()
 endforeach()
+# The compiled chunks in the boot files belong to the C code of the same build: a tree from another build crashes or misbehaves.
+execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files "${RC}/racket-pbchunk.boot" "${IMAGE_TREE}/racket.boot" RESULT_VARIABLE BOOT_DIFFERS OUTPUT_QUIET ERROR_QUIET)
+if(BOOT_DIFFERS)
+  message(FATAL_ERROR "${IMAGE_TREE} comes from another Racket build than ${RC}: run tools/make-image.rkt again")
+endif()
 
 add_compile_options(-pthread)
 add_link_options(-pthread)
