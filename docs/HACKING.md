@@ -9201,7 +9201,7 @@ Auflösungswechsel. Reiner Racket-Code (ohne Rebuild wirksam): `put-file`-Extens
 
 ## §85 — WebAssembly: Fork, Toolchain, erster Racket-9.3-WASM-Build (macOS, 2026-10-15)
 
-> **Seit 2026-12-30 baut die Browser-Version mit Racket 9.4** (Abschnitt „Racket 9.4“ am Ende von §87). Der Text hier beschreibt den Stand 9.3.
+> **Seit 2026-12-30 baut die Browser-Version mit Racket 9.4, Emscripten 5.0.5 und Qt 6.12.1** (Abschnitte am Ende von §87). Der Text hier beschreibt den Stand 9.3.
 
 Studie und Messwerte: `docs/2026-10-15_report-wasm-macos.md`. Hier nur das, was man zum Nachbauen und für
 die Fehlersuche braucht.
@@ -9589,17 +9589,17 @@ Plan: `docs/2026-12-30_prompt.md`, Messwerte und Bewertung: `docs/2026-12-30_rep
 Zwischenablage), `dom-menus.js` (Menüs) und `dom-keys.js` (Tasten, ohne DOM, mit `node --test` prüfbar). `gen-stubs.py` füllt den Rest des Vertrags aus `shim.cpp` mit meldenden Stubs und bricht bei
 abweichender Signatur ab. Änderungen an JS/CSS brauchen kein Neu-Linken.
 
-**Bauen und testen** (Emscripten 4.0.7, kein Qt nötig):
+**Bauen und testen** (Emscripten 5.0.5, kein Qt nötig):
 ```bash
-source ~/emsdk/emsdk_env.sh
+source ~/emsdk-5.0.5/emsdk_env.sh
 racket web-shim/tools/make-image.rkt lehre                  # Dateibaum eines Profils, siehe „Paketliste“
-emcmake cmake -S web-shim -B web-shim/build/dom-94-lehre -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMAGE_TREE=$PWD/web-shim/build/image-94-lehre/tree && cmake --build web-shim/build/dom-94-lehre
+emcmake cmake -S web-shim -B web-shim/build/dom-94-em5-lehre -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMAGE_TREE=$PWD/web-shim/build/image-94-em5-lehre/tree && cmake --build web-shim/build/dom-94-em5-lehre
 node --test web-shim/test/keys.test.mjs
-node web-shim/tools/drive.mjs web-shim/build/dom-94-lehre web-shim/test/phase4.mjs <ausgabe>    # ebenso phase1, phase2-canvas, phase2-editor, phase3, phase3-win, print, drracket-tabs
-node web-shim/tools/drive.mjs web-shim/build/dom-94-lehre web-shim/test/drracket-teach.mjs <ausgabe>    # Lehrpakete und plot, etwa 2 min
-PART=0/2 node web-shim/tools/drive.mjs web-shim/build/dom-94-lehre web-shim/test/drracket-packages.mjs <ausgabe>    # jedes Paket der Liste, dazu PART=1/2, je etwa 2 min
+node web-shim/tools/drive.mjs web-shim/build/dom-94-em5-lehre web-shim/test/phase4.mjs <ausgabe>    # ebenso phase1, phase2-canvas, phase2-editor, phase3, phase3-win, print, drracket-tabs
+node web-shim/tools/drive.mjs web-shim/build/dom-94-em5-lehre web-shim/test/drracket-teach.mjs <ausgabe>    # Lehrpakete und plot, etwa 2 min
+PART=0/2 node web-shim/tools/drive.mjs web-shim/build/dom-94-em5-lehre web-shim/test/drracket-packages.mjs <ausgabe>    # jedes Paket der Liste, dazu PART=1/2, je etwa 2 min
 node web-shim/tools/measure.mjs 5 DRRACKET-LOADED 'prog=drracket-main.rkt&max' <ausgabe> <build> [<build> …]    # Startzeit und Speicher, sonst nichts laufen lassen
-node qt-shim/wasm/tools/serve.mjs web-shim/build/dom-94-lehre <port>                              # von Hand: http://localhost:8099/index.html?prog=keys-probe.rkt
+node qt-shim/wasm/tools/serve.mjs web-shim/build/dom-94-em5-lehre <port>                              # von Hand: http://localhost:8099/index.html?prog=keys-probe.rkt
 ```
 
 **Fallstricke**
@@ -9635,8 +9635,8 @@ Welche Pakete im Browser-Image stecken, steht nur in `web-shim/packages.rktd`, f
 
 **Paket an- oder abschalten:** Zeile ändern, dann (zusammen etwa 1 min, ohne Paket-Build):
 ```bash
-racket web-shim/tools/make-image.rkt pruefung            # schreibt web-shim/build/image-94-pruefung/tree und zeigt Pakete, Abhängigkeiten, Größen; nur Bericht: --report
-cmake --build web-shim/build/dom-94-pruefung             # Web-Version; für Qt ist derselbe Baum -DRACKET_SHARE_DIR
+racket web-shim/tools/make-image.rkt pruefung            # schreibt web-shim/build/image-94-em5-pruefung/tree und zeigt Pakete, Abhängigkeiten, Größen; nur Bericht: --report
+cmake --build web-shim/build/dom-94-em5-pruefung         # Web-Version; Qt: cmake --build qt-shim/build/wasm-94-qt612
 ```
 **Neues Paket in die Liste aufnehmen:** Zeile ergänzen, Programm in `web-shim/test/drracket-packages.mjs` ergänzen (der Test verlangt es), dann einmal den Paket-Build (9 min) und wie oben weiter:
 ```bash
@@ -9663,19 +9663,25 @@ Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wa
 **Zurück auf 9.3:** `.work/racket-9.3` ist eine vollständige Kopie. Zum Bauen die Verzeichnisse tauschen (die `.pc`-Dateien enthalten absolute Pfade) und die 9.3-Branches auschecken. Ein Host-Racket 9.3 fehlt auf diesem Mac.
 **`web-shim/build/dom` und `dom-fix` nicht neu bauen**, sie verbänden sonst das 9.3-Image mit der 9.4-Laufzeit. Chez meldet in beiden Versionen dieselbe Nummer, der Fehler fiele nicht sofort auf.
 
-**Was von der Emscripten-Version abhängt** (für den Wechsel auf Qt 6.12.1 / Emscripten 5.0.5):
+### Emscripten 5.0.5 und Qt 6.12.1 (macOS, 2026-12-30)
 
-| Stelle | Was zu tun ist |
-|---|---|
-| Zwischenstände des Forks | **Nicht nach Emscripten-Version getrennt.** Weder Build-Schlüssel (`build/cache.rkt`) noch Zustand der C-Bibliotheken (`wasm-deps/deps.sh`) enthalten sie. In `.work/racket` `racket/src/build`, `racket/src/build-*-em` und `racket/src/pkgconfig-em` sowie `.work/runtime-cache` und `.work/app-payload-cache` entfernen, sonst werden alte Objekte weiterbenutzt |
-| zlib (`-sUSE_ZLIB=1`) | Port von Emscripten. Ein frisches emsdk lädt ihn beim ersten Gebrauch aus dem Netz: vorher freigeben lassen (Regel 9) |
-| `sdk-cache`, `pkg-catalog`, `consume-work`, Quellarchive in `.wasm-cache` | unabhängig, reiner `tpb32l`-Bytecode bzw. Quelltext |
-| Gepinnte Version | im Fork nirgends (auch nicht in `toolchain.rkt`/`config.rkt`), gilt das aktive emsdk. Nur Qt prüft exakt. Kommentare nennen 4.0.7: `qt-shim/wasm/CMakeLists.txt`, `README.md`, `web-shim/CMakeLists.txt` |
-| Umgehung für 4.0.7 | `wasm-deps/deps/glib.sh`: `ppoll()` deklariert, aber nicht vorhanden |
-| Zu prüfen | `-sEXPORTED_RUNTIME_METHODS` (`web-shim/CMakeLists.txt`, `qt-shim/wasm/CMakeLists.txt`, `build.zuo.patch`), Ausgabeformat von `file_packager.py` (`unpack-share.py`, `unpack-module-data.py` lesen es), `libffi.m4.patch` und die `rktio_*`-Patches |
-| Eigene Builds | `wasm-94` und `dom-94` in neue Verzeichnisse, nicht über die alten |
+Racket-Laufzeit, C-Bibliotheken, Web- und Qt-Version sind mit Emscripten 5.0.5 (`~/emsdk-5.0.5`) gebaut, Qt 6.12.1 verlangt genau diese Version. Quellen und Patches blieben unverändert; nur die `ppoll`-Umgehung in `wasm-deps/deps/glib.sh` ist entfallen (5.0.5 hat die Funktion).
+```bash
+source ~/emsdk-5.0.5/emsdk_env.sh
+racket web-shim/tools/make-image.rkt pruefung            # Baum für beide Versionen: web-shim/build/image-94-em5-pruefung/tree
+emcmake cmake -S web-shim -B web-shim/build/dom-94-em5-pruefung -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMAGE_TREE=$PWD/web-shim/build/image-94-em5-pruefung/tree && cmake --build web-shim/build/dom-94-em5-pruefung
+~/Qt/6.12.1/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B qt-shim/build/wasm-94-qt612 -G Ninja -DCMAKE_MAKE_PROGRAM=$(command -v ninja) -DQT_HOST_PATH=$HOME/Qt/6.12.1/macos \
+  -DCMAKE_BUILD_TYPE=Release -DRACKET_SHARE_DIR=$PWD/web-shim/build/image-94-em5-pruefung/tree -DRACKET_QT_MAIN=$PWD/qt-shim/wasm/test/drracket-main.rkt && cmake --build qt-shim/build/wasm-94-qt612
+( cd qt-shim/build/wasm-94-qt612 && sed 's/const instance = await qtLoad/const instance = globalThis.Module = await qtLoad/' racketqt_wasm.html > index.html )   # nur für den Test
+node web-shim/tools/drive.mjs qt-shim/build/wasm-94-qt612 qt-shim/wasm/test/drracket-qt.mjs <ausgabe>    # Tippen, Run, Menü, Kopieren/Einfügen, zweite Datei, PDF
+```
+- **Boot-Dateien und C-Objekte gehören zusammen.** `*-pbchunk.boot` unterscheiden sich von Bau zu Bau. Nach jedem Neubau der Laufzeit `make-image.rkt` neu laufen lassen; `web-shim/CMakeLists.txt` bricht sonst mit einer Meldung ab. Die Qt-Version nimmt Boot-Dateien und `collects` direkt aus dem Fork.
+- **Laufzeit neu bauen** (etwa 11 min): `racket build/main.rkt app apps/node-repl …` wie in §85.4. Ohne Netz endet der Lauf nach dem fertigen Laufzeit-Bau mit einem Fehler beim Paketkatalog; das stört nicht, der Paketsatz ist Bytecode und hängt nicht von Emscripten ab.
+- **Kein Zwischenstand kennt die Emscripten-Version.** Beim Wechsel in `.work/racket` `racket/src/build`, `racket/src/build-*-em`, `racket/src/pkgconfig-em` sowie `.work/runtime-cache` und `.work/app-payload-cache` wegräumen. `sdk-cache`, `pkg-catalog`, `consume-work` und die Quellarchive in `.wasm-cache` bleiben. Nur Qt prüft die Version.
+- **Stand 4.0.7** liegt vollständig in `.work/racket-9.4-em407` (dazu `.work/em407` mit den alten Caches). Zurück: Verzeichnis an den Platz von `.work/racket` legen (absolute Pfade in den `.pc`-Dateien). Die Builds `dom-94`, `dom-94-pruefung`, `dom-94-lehre` und `wasm-94` gehören dazu und dürfen nicht mit dem jetzigen `.work/racket` neu gebaut werden.
+- **Eingabe kurz nach dem Laden geht unter Last verloren** (unabhängig von der Version): Tests mit vielen Programmen parallel nur werten, wenn sie allein auch scheitern.
 
-**Neue Fallen**
+**Fallen beim Umstieg auf Racket 9.4**
 - **`function signature mismatch` beendet das ganze Programm.** WASM prüft bei jedem FFI-Aufruf den Funktionstyp, auch den Rückgabetyp; nativ ist ein falsches `_void` folgenlos. `racket/draw` hatte sieben solche Stellen in der JPEG-Bindung:
   **Im 9.3-Image, also auch in der Prüfungsversion, stürzt jedes Laden oder Speichern eines JPEG ab.** Fix: `package-patches/draw-lib/jpeg-result-types.patch`. Suche: DOM-Build mit `-DCMAKE_EXE_LINKER_FLAGS=--profiling-funcs`, in `racket_dom.js` den Stack
   ausgeben; DrRacket-Werkzeuge einzeln laden mit `PLTONLYTOOL=stepper`.
