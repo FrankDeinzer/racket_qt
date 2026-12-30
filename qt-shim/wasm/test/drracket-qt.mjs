@@ -27,8 +27,8 @@ export async function run(t) {
   await wrote('copy, paste twice, Run', '/tmp/r2', '111');
 
   await t.js(`Module.FS.writeFile('/tmp/two.rkt', ${JSON.stringify('#lang racket/base\n' + program('/tmp/r3', '(* 6 7)') + '\n')})`);
-  await t.clickAt(23, 11); await t.sleep(900); await t.shot('menu'); await t.key('Escape', 'Escape', 27); await t.sleep(400);
-  await t.clickAt(...EDITOR); await chord('o'); await t.sleep(1500); await t.shot('open'); await t.clickAt(550, 519); await type('/tmp/two.rkt\n'); await t.sleep(4000); await t.shot('opened');
+  await t.clickAt(23, 11); await t.sleep(900); await t.shot('menu'); await t.clickAt(63, 91); await t.sleep(1500);   // File > Open…
+  await t.shot('open'); await t.clickAt(550, 519); await type('/tmp/two.rkt\n'); await t.sleep(4000); await t.shot('opened');
   await t.clickAt(...RUN); await wrote('second file opened, Run', '/tmp/r3', '42');
 
   await t.clickAt(...EDITOR); await chord('p'); await t.sleep(3000); await t.shot('print');
