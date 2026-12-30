@@ -218,7 +218,7 @@ weil `wx/qt` einen Größenhinweis mit Breite 0 ganz verwirft. Beides behoben un
   nachgestellt. In nativem Racket 9.4 behebt das `cairo_scale` beides (Nachbau der Wiedergabe, noch nicht im Image). gui-Submodul nach Plan unverändert, das Image müsste neu gebaut werden.
 - **Zweite Datei öffnen führt in DrRacket oft zu „Internal Error“** (`hash-lang-last-location … invariant broken`, `dynamic-require: name's binding is missing`), ohne Debugger wie mit. **Qt-WASM verhält sich genauso** (2 von 2 Läufen, nach einem
   Debugger-Lauf 2 von 4). Die Datei ist danach offen, aber Check Syntax, Debug und Macro Stepper fehlen in der Leiste. **Abhilfe: „OK“, dann „Reload“ in der `#lang`-Leiste**, danach ist alles
-  wieder da und Run läuft (im DOM-Shim geprüft). Betrifft damit auch die Prüfungsversion. Ursache offen.
+  wieder da und Run läuft (im DOM-Shim geprüft). Betrifft damit auch die Prüfungsversion. Ursache: Wettlauf zweier Threads in DrRacket beim Laden eines Moduls, Fix von einer Zeile erprobt, aber noch nicht eingebaut (HACKING §87).
 - Der Dialog „Choose Language“ hat in diesem DrRacket keinen Menüpunkt und ist deshalb ungeprüft.
 
 ## Bewertung
