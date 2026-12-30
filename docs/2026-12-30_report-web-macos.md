@@ -306,6 +306,37 @@ Startzeit ab Seitenaufruf und Speicher nur des Seitenprozesses, nicht mit den Za
 - **Trotz „off“ im Prüfungsprofil:** `slideshow-lib`, `plai-lib`, `r5rs-lib`, `srfi-lib` (über `htdp-lib`), dazu `r6rs-lib`, das im Browser nicht läuft.
 - `mzscheme-lib` steht nicht in der Liste, es enthält nur ein Installationsskript; die Sprache `mzscheme` kommt aus `compatibility-lib` und ist immer da.
 
+## Phase 11 — Emscripten 5.0.5 und Qt 6.12.1
+
+Racket-Laufzeit, C-Bibliotheken, Web- und Qt-Version sind mit Emscripten 5.0.5 neu gebaut, ohne Änderung an eigenen Quellen und ohne Download. Entfallen ist nur die `ppoll`-Umgehung in glib. **Tempo und Speicher sind praktisch gleich wie mit 4.0.7;** der Grund für den Wechsel ist Qt 6.12.1, das 5.0.5 verlangt.
+
+| Profil `pruefung`, Headless-Chrome, abwechselnd, ohne andere Last | 4.0.7 | 5.0.5 | |
+|---|---|---|---|
+| Rechnen: Funktionsaufrufe (7 Läufe, Median und Spanne) | 485 ms (481–499) | 485 ms (483–491) | gleich |
+| Rechnen: Gleitkomma | 632 ms (628–649) | 631 ms (630–647) | gleich |
+| Rechnen: Listen und Speicherbereinigung | 742 ms (739–796) | 743 ms (739–782) | gleich |
+| Rechnen: Zeichenketten und Hashtabelle | 685 ms (615–701) | 693 ms (624–705) | gleich |
+| Seitenaufruf bis DrRacket geladen (5 Läufe) | 8,5 s (8,4–9,2) | 8,5 s (8,5–9,8) | gleich |
+| Taste bis Bild in DrRacket (Median aus je 20 Tasten, 5 Läufe) | 30,5 ms (23,1–32,5) | 25,2 ms (24,4–26,0) | Spannen überlappen |
+| Speicher des Seitenprozesses, Spitze | 1056 MB (1053–1060) | 1046 MB (1043–1051) | 1 % weniger |
+| `.wasm` | 32,80 MB | 32,74 MB | 0,2 % weniger |
+| Datenpaket | 184,8 MB | 184,8 MB | gleich |
+
+| 5.0.5, Profil `pruefung`, je 5 Läufe | Web (DOM) | Qt 6.12.1 |
+|---|---|---|
+| Seitenaufruf bis DrRacket geladen | 8,5 s (8,5–9,8) | 9,0 s (8,8–9,8) |
+| Speicher, Spitze | 1046 MB (1043–1051) | 1093 MB (1089–1099) |
+| `.wasm` | 32,7 MB | 49,7 MB |
+
+**Tests Web-Version:** volle Regression mit `lehre` (19 Testprogramme einschließlich `drracket-teach` und `drracket-packages`, dazu `keys.test.mjs`); `drracket`, `-tools`, `-more`, `-teach`, `-packages` mit `pruefung`.
+Zwei Ausfälle bei vier Browsern gleichzeitig: `drracket-more` (6 Prüfungen) verliert dann Eingaben kurz nach dem Laden, mit 4.0.7 unter gleicher Last genauso, allein 3 von 3 Läufen grün.
+Einmal brauchte die Seite länger als 35 s, bis Racket überhaupt startete (Ursache nicht untersucht); die Paketprüfungen danach waren grün. In den Einzelmessungen kam das nicht vor.
+
+**Tests Qt 6.12.1** (`qt-shim/wasm/test/drracket-qt.mjs`, neu, 3 von 3 Läufen): Start, Tippen, Run, Kopieren und Einfügen, zweite Datei über den Dateidialog, Drucken in eine PDF-Datei; Menü nach Aufnahme.
+Prüfungsseite `exam-host.html`: lädt, Tippen und Run im Bereich „Racket“. Die Bereiche „Abgabe“ und „Doku“ sind nicht geprüft, SEB auch nicht.
+
+**Builds:** `web-shim/build/dom-94-em5-pruefung`, `web-shim/build/dom-94-em5-lehre`, `qt-shim/build/wasm-94-qt612`. Der Stand 4.0.7 bleibt vollständig erhalten (HACKING §87, „Emscripten 5.0.5“).
+
 ## Bewertung
 
 - **Der Ansatz trägt**, jetzt am echten DrRacket belegt und ohne Eingriff in Racket.
