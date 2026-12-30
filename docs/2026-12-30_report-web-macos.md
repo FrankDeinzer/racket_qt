@@ -213,9 +213,10 @@ weil `wx/qt` einen Größenhinweis mit Breite 0 ganz verwirft. Beides behoben un
 
 **Nicht im Shim, nicht behoben:**
 - **Ausdrucke sind auf 24 % verkleinert** (`wx/qt/printer-dc.rkt`): `init-cr-matrix` mit der Skalierung auf 300 dpi läuft nur, wenn das Programm die Transformation anfasst. Der Fix ist ein einmaliges `cairo_scale` vor dem Abspielen einer Seite.
-  Dem Code nach trifft das auch den Desktop, dort nicht nachgemessen. gui-Submodul nach Plan unverändert, das Image müsste neu gebaut werden.
+  Dieselbe Wiedergabe-Logik zeigt es auch in nativem Racket 9.4 (ohne Qt nachgestellt: 72/300, nach `set-initial-matrix` volle Größe); ein echter Ausdruck unter Desktop-Qt ist nicht nachgemessen. gui-Submodul nach Plan unverändert, das Image müsste neu gebaut werden.
 - **Zweite Datei öffnen führt in DrRacket oft zu „Internal Error“** (`hash-lang-last-location … invariant broken`, `dynamic-require: name's binding is missing`), ohne Debugger wie mit. **Qt-WASM verhält sich genauso** (2 von 2 Läufen, nach einem
-  Debugger-Lauf 2 von 4). Die Datei öffnet sich trotzdem. Betrifft damit auch die Prüfungsversion. Ursache offen.
+  Debugger-Lauf 2 von 4). Die Datei ist danach offen, aber Check Syntax, Debug und Macro Stepper fehlen in der Leiste. **Abhilfe: „OK“, dann „Reload“ in der `#lang`-Leiste**, danach ist alles
+  wieder da und Run läuft (im DOM-Shim geprüft). Betrifft damit auch die Prüfungsversion. Ursache offen.
 - Der Dialog „Choose Language“ hat in diesem DrRacket keinen Menüpunkt und ist deshalb ungeprüft.
 
 ## Bewertung

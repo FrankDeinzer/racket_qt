@@ -9613,7 +9613,7 @@ node qt-shim/wasm/tools/serve.mjs web-shim/build/dom 8099                       
 - Racket bestätigt eine vom Shim gemeldete Fenstergröße mit einem eigenen Aufruf. Beim Maximieren darf das nicht als neue Normalgröße gelten.
 - Ein leeres Label braucht eine Zeilenhöhe **und** mindestens Breite 1: `seed-size-from-native-hint` verwirft einen Hinweis mit einer 0 darin ganz (Suchleiste).
 - Handles müssen über alle Arten hinweg eindeutig sein: `gen-proxies.py` gibt beim Löschen eines Druckers alle Callbacks frei, die unter seiner Nummer registriert sind, auch die eines Fensters.
-- **Druck auf 24 %:** `wx/qt/printer-dc.rkt` skaliert nur, wenn das Programm die Transformation anfasst (nicht behoben). Umgehung im Programm: `(send dc set-initial-matrix '#(1.0 0.0 0.0 1.0 0.0 0.0))` nach `start-page`.
-- **DrRacket, zweite Datei öffnen:** oft „Internal Error“ (`hash-lang-last-location … invariant broken`), auch mit Qt-WASM. Ursache offen: `dynamic-require` in `call-irl-proc` (`insulated-read-language.rkt`) findet eine Bindung nicht.
+- **Druck auf 24 %:** `wx/qt/printer-dc.rkt` skaliert nur, wenn das Programm die Transformation anfasst (nicht behoben; mit derselben Logik auch in nativem Racket 9.4 gemessen, widerspricht der Sichtprüfung in §43.7). Umgehung im Programm: `(send dc set-initial-matrix '#(1.0 0.0 0.0 1.0 0.0 0.0))` nach `start-page`.
+- **DrRacket, zweite Datei öffnen:** oft „Internal Error“ (`hash-lang-last-location … invariant broken`), auch mit Qt-WASM. Ursache offen: `dynamic-require` in `call-irl-proc` (`insulated-read-language.rkt`) findet eine Bindung nicht. Danach fehlen Check Syntax/Debug/Macro Stepper; „Reload“ in der `#lang`-Leiste holt sie zurück.
 
 **Offener Fehler in `wx/qt/canvas.rkt` (alle Plattformen).** Beim Loslassen kehrt `mouse-cb` alle drei Tastenzustände um, `left-up` meldet daher Mitte und Rechts als gedrückt. Mit Qt-WASM bestätigt, Fix offen.
