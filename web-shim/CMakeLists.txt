@@ -2,19 +2,20 @@
 # the Racket inputs come from the fork's build tree, the shim_* contract from qt-shim/src/shim.cpp.
 #
 #   source ~/emsdk/emsdk_env.sh        # 4.0.7: the version the Racket objects were built with
-#   python3 -I web-shim/tools/unpack-module-data.py <qt-build>/racketqt_wasm.js <qt-build>/racketqt_wasm.data web-shim/build/image-94
-#   emcmake cmake -S web-shim -B web-shim/build/dom-94 -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build web-shim/build/dom-94
-# The image tree and the fork's .work/racket must have the same Racket version. Do not rebuild build/dom and build/dom-fix (9.3 images, HACKING §87).
+#   racket web-shim/tools/make-image.rkt pruefung      # the file tree for one profile of web-shim/packages.rktd: pruefung or lehre
+#   emcmake cmake -S web-shim -B web-shim/build/dom-94-pruefung -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMAGE_TREE=$PWD/web-shim/build/image-94-pruefung/tree
+#   cmake --build web-shim/build/dom-94-pruefung
+# The image tree and the fork's .work/racket must have the same Racket version. Do not rebuild build/dom, build/dom-fix (9.3) and build/dom-94 (HACKING §87).
 cmake_minimum_required(VERSION 3.21)
 project(racket_dom LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 
 get_filename_component(TOP "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set(FORK "${TOP}/third_party/racket-wasm-backend" CACHE PATH "racket-wasm-backend checkout with a finished build under .work/")
-set(IMAGE_TREE "${CMAKE_CURRENT_LIST_DIR}/build/image-94/tree" CACHE PATH "Racket file tree (boot files, collects, share, pkgs)")
+set(IMAGE_TREE "${CMAKE_CURRENT_LIST_DIR}/build/image-94-pruefung/tree" CACHE PATH "Racket file tree of one profile, from tools/make-image.rkt")
 set(RS "${FORK}/.work/racket/racket/src")
 set(RC "${RS}/build/cs/c")
-foreach(f "${RC}/boot.o" "${RC}/wasm-deps/.wasm-deps-linkflags.txt" "${IMAGE_TREE}/racket.boot")
+foreach(f "${RC}/boot.o" "${RC}/wasm-deps/.wasm-deps-linkflags.txt" "${IMAGE_TREE}/profile.json")
   if(NOT EXISTS "${f}")
     message(FATAL_ERROR "Missing ${f} (see the header of this file and docs/HACKING.md §85.4)")
   endif()
@@ -79,7 +80,7 @@ add_custom_command(
   COMMAND "${PYTHON3}" "${EMSCRIPTEN_DIR}/tools/file_packager.py" payload.data
           --preload "${IMAGE_TREE}@/" --exclude "${IMAGE_TREE}/app/*" --js-output=payload.js --no-node
   WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-  DEPENDS "${IMAGE_TREE}/racket.boot" "${IMAGE_TREE}/share/links.rktd")
+  DEPENDS "${IMAGE_TREE}/profile.json")   # written last by make-image.rkt
 add_custom_target(payload ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/payload.js")
 
 # --- page and test programs -------------------------------------------------------------------------------------------------
