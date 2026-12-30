@@ -8,6 +8,9 @@ zurück in den Racket-Thread (echter Mausklick in Chrome → Racket-Closure, Tes
 `wx/qt` (`racket/gui`) in das Image bringen (S4d). Hintergrund und Messwerte:
 `docs/2026-10-15_report-wasm-macos.md`, `docs/HACKING.md` §85.
 
+**Stand 2026-12-30:** Racket 9.4, Qt 6.12.1, Emscripten 5.0.5. DrRacket mit Paketauswahl aus `web-shim/packages.rktd` bauen und testen: `docs/HACKING.md` §87, „Paketliste“ und „Emscripten 5.0.5“.
+`tools/stage-build.sh`, `start-exam-host.sh` und `stage-docs.sh` haben als Standardziel `qt-shim/build/wasm-drracket`, die Prüfungsversion (Racket 9.3): Zielverzeichnis immer angeben.
+
 ## Aufbau
 
 - `main.cpp`: Qt-`main()` auf dem Browser-Hauptthread (`QApplication`, `exec()`), startet Racket in einem pthread.
@@ -28,9 +31,9 @@ zurück in den Racket-Thread (echter Mausklick in Chrome → Racket-Closure, Tes
 ## Bauen und testen (macOS, nach einem fertigen `app`-Build des Forks)
 
 ```bash
-source ~/emsdk/emsdk_env.sh          # emcc 4.0.7 -- Qt 6.11.2 WASM prüft die Version exakt
-~/Qt/6.11.2/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B build/wasm -G Ninja \
-    -DCMAKE_MAKE_PROGRAM=/opt/homebrew/bin/ninja -DQT_HOST_PATH=$HOME/Qt/6.11.2/macos -DCMAKE_BUILD_TYPE=Release
+source ~/emsdk-5.0.5/emsdk_env.sh    # Qt 6.12.1 WASM prüft die Version exakt; der Racket-Build des Forks muss damit gebaut sein
+~/Qt/6.12.1/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B build/wasm -G Ninja \
+    -DCMAKE_MAKE_PROGRAM=/opt/homebrew/bin/ninja -DQT_HOST_PATH=$HOME/Qt/6.12.1/macos -DCMAKE_BUILD_TYPE=Release
 cmake --build build/wasm
 CLICK_AT="120,40;120,40" CLICK_AFTER=22 EXTRA_WAIT=6 node qt-shim/wasm/tools/serve-and-run.mjs build/wasm racketqt_wasm.html /tmp/wasm-out 90
 cat /tmp/wasm-out/console.txt        # version, RESIZE …, BUTTON-CLICK 1 / 2 (echte Mausklicks via DevTools)
@@ -70,7 +73,7 @@ Bytecode) entsteht mit dem Orchestrator des Forks und wird als Dateibaum in das 
 
 ```bash
 # 1. Image bauen (Submodul racket-wasm-backend, emsdk aktiv; erstes Mal mit Netz zum Release-Katalog, danach aus dem Cache)
-cd third_party/racket-wasm-backend && source ~/emsdk/emsdk_env.sh
+cd third_party/racket-wasm-backend && source ~/emsdk-5.0.5/emsdk_env.sh
 racket build/main.rkt app ../../qt-shim/wasm/app --dest <out> --racket /opt/homebrew/bin/racket \
        --scheme $PWD/.work/racket/racket/src/ChezScheme/tarm64osx/bin/tarm64osx/scheme
 # 2. Nutzlast entpacken (share.data + share.data.js -> Dateibaum)
@@ -78,8 +81,8 @@ python3 qt-shim/wasm/tools/unpack-share.py <out>/share.data.js <out>/share.data 
 # 2b. Tool-Cache (ohne ihn startet DrRacket OHNE Check Syntax/Debug/Macro Stepper, HACKING §85.19)
 racket qt-shim/wasm/tools/make-info-cache.rkt "/Applications/Racket v9.4/share" <tree>
 # 3. Modul linken, mit Nutzlast und Programm
-~/Qt/6.11.2/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B build/wasm -G Ninja -DCMAKE_MAKE_PROGRAM=<ninja> \
-    -DQT_HOST_PATH=$HOME/Qt/6.11.2/macos -DCMAKE_BUILD_TYPE=Release \
+~/Qt/6.12.1/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B build/wasm -G Ninja -DCMAKE_MAKE_PROGRAM=<ninja> \
+    -DQT_HOST_PATH=$HOME/Qt/6.12.1/macos -DCMAKE_BUILD_TYPE=Release \
     -DRACKET_SHARE_DIR=<tree> -DRACKET_QT_MAIN=$PWD/qt-shim/wasm/test/hello-gui.rkt
 cmake --build build/wasm
 # 4. Test (Klicks nach dem Laden, ~12 s)
