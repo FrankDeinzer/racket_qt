@@ -30,6 +30,8 @@ export async function run(t) {
   t.check('menu open, shortcut shown', /O$/.test((await open())[0]?.items[0].hint ?? ''), (await open())[0]?.items[0]);
   await t.shot('menu');
   await expect('click on an item', () => item('Open…'), '(open)');
+  t.check('the window shows it too', !!(await t.until(() => t.js(`[...document.querySelectorAll('.shim-label')].some((e) => e.textContent.endsWith(': (open)'))`))));
+  await t.shot('status');
   t.check('menu closed again', (await open()).length === 0);
   await bar('File'); await expect('check item', () => item('Wrap'), '(wrap #t)');
   t.check('check state in Racket', (await state()).check);

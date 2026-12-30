@@ -98,6 +98,8 @@ Rad, Scrollbar, Fokus, exakte Pixel, Resize). Alle PASS, ebenso `phase1.mjs`.
 
 **Grenze:** Die Ereignisse sind nachgebildet, nach Spezifikation und bekanntem Browserverhalten, nicht an einer echten Tastatur aufgezeichnet. AltGr, Option und Akzenttasten gelten erst nach dem Handtest als belegt.
 
+**Handtest, erster Teil (Nutzer, 2026-12-30):** Tastatureingabe an echter Tastatur funktioniert laut Nutzer vollständig, auch `é` und `^`. Browser und System sind noch nachzutragen, weitere Umgebungen (Safari, SEB, Windows) offen.
+
 **So funktioniert es**
 - Eindeutige Zeichen, Sondertasten und Kürzel kommen aus `keydown`. Was der Browser erst zusammensetzt (AltGr, Option, Akzenttasten, Eingabemethoden), kommt als fertiger Text aus dem versteckten `<textarea>`.
   Damit entscheidet das echte Layout, nicht eine Tabelle. AltGr und Option erscheinen in Racket nicht als Modifikator.

@@ -1,7 +1,12 @@
 ;; Gate 4: menu bar, submenu, check item, context menu, nested modal dialogs, a timer that must keep running.
-;; Output: NOTE <what happened>, TICK <n>, STATE <n> <editor focus?> <check> <text>.
+;; Output: NOTE <what happened>, TICK <n>, STATE <n> <editor focus?> <check> <text>. The last NOTE is also shown at the bottom of the window.
 (require racket/class racket/gui/base)
-(define (note . l) (printf "NOTE ~s\n" l))
+(define status #f)
+(define notes 0)
+(define (note . l)
+  (printf "NOTE ~s\n" l)
+  (set! notes (add1 notes))
+  (when status (send status set-label (format "~a: ~s" notes l))))
 (define focus-text%
   (class text%
     (define focused? #f)
@@ -42,6 +47,7 @@
 (define row (new horizontal-panel% [parent f] [stretchable-height #f]))
 (define n 0)
 (void (new button% [parent row] [label "Dialog…"] [callback (lambda _ (ask))]))
+(set! status (new message% [parent row] [label "Last action is shown here"] [stretchable-width #t]))
 
 (define (ask)
   (define d (new dialog% [label "Login"] [parent f] [width 320]))
