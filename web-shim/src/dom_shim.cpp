@@ -47,6 +47,7 @@ int shim_screen_geometry(int num, int* out)
 void* shim_window_create(shim_callback_t close_cb, void* ud) { return HANDLE(EM_ASM_INT({ return DomShim.windowCreate($0, $1); }, close_cb, ud)); }
 void shim_window_destroy(void* win) { EM_ASM({ DomShim.remove($0); }, win); }
 void* shim_window_get_content_widget(void* win) { return HANDLE(EM_ASM_INT({ return DomShim.windowContent($0); }, win)); }
+void shim_window_set_owner(void* child, void* owner) { EM_ASM({ DomShim.windowOwner($0, $1); }, child, owner); }
 void shim_window_set_title(void* win, const char* title) { EM_ASM({ DomShim.windowTitle($0, UTF8ToString($1)); }, win, title); }
 void shim_window_set_style_flags(void* win, int flags) { EM_ASM({ DomShim.windowStyle($0, $1); }, win, flags); }
 void shim_window_set_size(void* win, int w, int h) { EM_ASM({ DomShim.windowSize($0, $1, $2); }, win, w, h); }
@@ -210,5 +211,39 @@ void shim_wasm_set_selection(const char* utf8) { EM_ASM({ DomShim.setSelection(U
 
 // ---- keyboard: the "keycode" of a letter chord is its capital (dom-keys.js), level 1 = with Shift --------------------------
 int shim_key_keysym(int keycode, int level) { return keycode >= 'A' && keycode <= 'Z' ? (level ? keycode : keycode + 32) : 0; }
+
+// ---- menus ----------------------------------------------------------------------------------------------------------------
+void* shim_menubar_create(void) { return HANDLE(EM_ASM_INT({ return DomShim.menubarCreate(); })); }
+void shim_window_set_menubar(void* win, void* menubar) { EM_ASM({ DomShim.windowMenubar($0, $1); }, win, menubar); }
+void shim_menubar_add_menu(void* menubar, void* menu) { EM_ASM({ DomShim.menubarAdd($0, $1); }, menubar, menu); }
+void shim_menubar_enable_at(void* menubar, int pos, int on) { EM_ASM({ DomShim.menubarEnable($0, $1, $2); }, menubar, pos, on); }
+void shim_menubar_remove_at(void* menubar, int pos) { EM_ASM({ DomShim.menubarRemove($0, $1); }, menubar, pos); }
+void* shim_menu_create(const char* title) { return HANDLE(EM_ASM_INT({ return DomShim.menuCreate(UTF8ToString($0)); }, title)); }
+void shim_menu_set_title(void* menu, const char* title) { EM_ASM({ DomShim.menuTitle($0, UTF8ToString($1)); }, menu, title); }
+void shim_menu_set_about_to_show_cb(void* menu, shim_callback_t cb, void* ud) { EM_ASM({ DomShim.menuCb($0, 'show', $1, $2); }, menu, cb, ud); }
+void shim_menu_set_about_to_hide_cb(void* menu, shim_callback_t cb, void* ud) { EM_ASM({ DomShim.menuCb($0, 'hide', $1, $2); }, menu, cb, ud); }
+void* shim_menu_add_submenu(void* menu, const char* title, void* submenu)
+{
+    return HANDLE(EM_ASM_INT({ return DomShim.menuSubmenu($0, UTF8ToString($1), $2); }, menu, title, submenu));
+}
+void* shim_menu_add_separator(void* menu) { return HANDLE(EM_ASM_INT({ return DomShim.menuSeparator($0); }, menu)); }
+void shim_menu_remove_action(void* menu, void* action) { EM_ASM({ DomShim.menuRemove($0, $1); }, menu, action); }
+void shim_menu_popup(void* menu, int x, int y) { EM_ASM({ DomShim.menuPopup($0, $1, $2); }, menu, x, y); }
+void* shim_action_create(void* menu, const char* label, int checkable, shim_callback_t cb, void* ud)
+{
+    return HANDLE(EM_ASM_INT({ return DomShim.actionCreate($0, UTF8ToString($1), $2, $3, $4); }, menu, label, checkable, cb, ud));
+}
+void shim_action_set_enabled(void* action, int on) { EM_ASM({ DomShim.actionEnabled($0, $1); }, action, on); }
+void shim_action_set_label(void* action, const char* label) { EM_ASM({ DomShim.actionLabel($0, UTF8ToString($1)); }, action, label); }
+void shim_action_set_checked(void* action, int on) { EM_ASM({ DomShim.actionChecked($0, $1); }, action, on); }
+int shim_action_is_checked(void* action) { return EM_ASM_INT({ return DomShim.actionIsChecked($0); }, action); }
+
+// ---- appearance of controls -----------------------------------------------------------------------------------------------
+int shim_label_set_standard_icon(void* label_ptr, int kind) { EM_ASM({ DomShim.labelIcon($0, $1); }, label_ptr, kind); return 1; }
+int shim_widget_set_font(void* widget_ptr, const char* face, double size, int size_in_pixels, int bold, int italic, int underline)
+{
+    EM_ASM({ DomShim.font($0, $1 ? UTF8ToString($1) : "", $2, $3, $4, $5, $6); }, widget_ptr, face, size, size_in_pixels, bold, italic, underline);
+    return 1;
+}
 
 }  // extern "C"

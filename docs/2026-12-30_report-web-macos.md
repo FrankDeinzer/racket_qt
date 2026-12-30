@@ -1,6 +1,6 @@
 # Report 2026-12-30 (macOS): Spike DOM-Shim
 
-Zu `docs/2026-12-30_prompt.md`. Stand: **Phasen 0 bis 3 umgesetzt. Gates 0 bis 2 bestanden, Gate 3 im automatischen Teil; der Handtest mit echter Tastatur steht aus.** Phasen 4–5 offen.
+Zu `docs/2026-12-30_prompt.md`. Stand: **alle Phasen umgesetzt, Gates 0–2 und 4 bestanden, Gate 3 im automatischen Teil.** Offen ist der Handtest mit echter Tastatur, davon hängt die Entscheidung in Abschnitt „Bewertung“ ab.
 
 ## Sync
 Vorher per Fast-Forward aktualisiert: Umbrella `b00b0fc` → `35a3f98`, gui `68746adc` → `64a1e7ef`. `draw` und `racket-wasm-backend` waren aktuell.
@@ -68,7 +68,7 @@ Rad, Scrollbar, Fokus, exakte Pixel, Resize). Alle PASS, ebenso `phase1.mjs`.
 | Blit je Bild bei 850×530 | Umrechnung 0,51–0,54 ms, Kopie 0,05–0,06 ms | nur messen |
 | Leerlauf-CPU, minimale GUI | 2,3 % (Renderer-Prozesse, 20 s) | ≤ 5 % |
 
-- Taste bis Bild: Median 19–23 ms, Maximum 41–42 ms, inklusive Warten auf das nächste Bild. Für Qt-WASM gibt es dazu keinen Vergleichswert. `on-paint` 28–34 ms beim ersten und 16–17 ms
+- Taste bis Bild: Median 19–23 ms (ein Lauf 29 ms), Maximum 39–42 ms, inklusive Warten auf das nächste Bild. Für Qt-WASM gibt es dazu keinen Vergleichswert. `on-paint` 28–34 ms beim ersten und 16–17 ms
   beim zweiten Mal (Qt-WASM 18–26 ms).
 - Leerlauf: Die gesamte Chrome-Gruppe braucht 13,5 %, mit Qt-WASM ebenfalls 13,5 %, eine leere Seite schon 10,1 %. Alle drei wurden gleichzeitig gemessen. Eine erste Messung unter anderer Last ergab 17,7 % (DOM)
   und 17,8 % (Qt-WASM). Bezogen auf die ganze Gruppe wäre die Grenze schon mit der leeren Seite verfehlt, deshalb zählt hier der Renderer.
@@ -113,6 +113,50 @@ Rad, Scrollbar, Fokus, exakte Pixel, Resize). Alle PASS, ebenso `phase1.mjs`.
 - Ctrl+Alt+Sonderzeichen gilt außerhalb des Macs als AltGr-Zeichen und ist als Kürzel nicht nutzbar.
 
 **Gegenproben:** AltGr als Kürzel gewertet, fehlende Shift-Ebene, ignorierte Akzenttaste, Kürzel statt Zwischenablage-Ereignis, fehlender Auswahl-Spiegel und Text während der Komposition: alle sechs erkannt.
+
+## Phase 4 — Menüs und modale Dialoge
+
+80 von 210 Funktionen echt. `phase4.mjs` (`web-shim/test/web-spike.rkt`) 62/62 PASS, alle früheren Tests weiter grün.
+
+| Gate 4 | Ergebnis |
+|---|---|
+| Hauptfenster gesperrt, solange ein Dialog offen ist, auch verschachtelt (`message-box` über `dialog%`) | PASS |
+| Timer läuft weiter | PASS |
+| Return, Escape, Tab im Dialog | PASS; mit nativem Racket nicht Seite an Seite verglichen |
+| Fokus danach wieder im Editor, Tippen geht weiter | PASS |
+| Menü nach Abbruch erneut benutzbar | PASS |
+
+Dazu geprüft: Häkchen, Untermenüs, Kontextmenü mit Abbruch, Pfeiltasten, Mnemonics, Kürzel, Einträge, die Racket erst bei offenem Menü freigibt, und dass ein Klick außerhalb nur das Menü schließt.
+
+**Entscheidungen**
+- Ein offenes Menü nimmt keinen DOM-Fokus, sondern fängt Tasten und Klicks ab. Racket sieht dadurch keinen Fokuswechsel. Die Sonderfälle aus `shim.cpp` (`PopupFocusReason`, Fokus-Rückgabe) entfallen.
+- Modalität brauchte **keinen** Eingriff in `wx/qt`: `shim_widget_set_enabled` setzt `inert`, der Rest kommt aus Racket.
+- `wx/qt` platziert Dialoge nicht selbst (`center` ist leer, sonst macht das der Fenstermanager). Der DOM-Shim setzt sie über das Elternfenster. Das Image vom 16.10. ruft `shim_window_set_owner` noch nicht
+  auf, deshalb erkennt er den Fall auch daran, dass Racket das Elternfenster direkt danach sperrt.
+
+**Bekannte Grenzen**
+- Racket verschiebt den Fokus nach Tab asynchron. Eine Taste, die ohne jede Pause folgt, landet noch im alten Feld (nur im automatischen Test gesehen; 150 ms Pause genügen).
+- Alt+Buchstabe öffnet kein Menü der Leiste. Mnemonics gehen erst im offenen Menü.
+
+**Gegenproben:** sechs Fehler eingebaut, fünf erkannt; zwei davon erst nach ergänzten Prüfungen (Klick auf einen Button bei offenem Menü, Tab auf einem Button). **Nicht erkannt** wird ein fehlendes
+`aboutToShow`, weil `wx/qt/queue.rkt` Menüs zusätzlich per Timer auffrischt (HACKING §60.2).
+
+## Phase 5 — was für mehr als den Spike fehlt
+
+Gezählt mit `phase5.mjs` auf einer Wegwerf-Kopie, in der `get(0)` in `dom-shim.js` ein leeres Ersatz-Widget liefert (nicht im Repo). Ohne sie bricht `kitchen-sink.rkt` am ersten fehlenden Element (`tab-panel%`) ab.
+
+- **`kitchen-sink.rkt`:** läuft durch, 15 `CHK` OK, 9 FAIL. Alle neun liegen an fehlenden Elementen: `choice%`, `slider%`, `gauge%`, `radio-box%`, `list-box%`, `tab-panel%`. `check-box%` ist ebenfalls Stub,
+  seine Prüfung besteht nur zufällig (erwartet „aus“).
+- **DrRacket:** zeigt den Startbildschirm und bleibt dort, weil `gauge%` fehlt. Weiter lässt sich ohne `gauge%` nicht zählen. Nach der Messung aus Phase 0 braucht der Start danach vor allem `tab-panel%`.
+- Von den 130 Stubs entfallen auf diese Elemente und `group-box-panel%` 53, auf mehrspaltige Listen 24, auf Drucken 11 und auf GL 8. Dazu kommen Datei-Dialoge, Bilder auf Buttons/Labels und in der Zwischenablage.
+
+## Bewertung
+
+- **Technisch trägt der Ansatz.** `wx/qt` läuft unverändert auf DOM-Elementen: Fenster, Editor, Menüs, modale Dialoge und Zwischenablage. Auf keiner Ebene war ein Eingriff in Racket nötig.
+- **Gleichauf mit Qt-WASM** bei Tippen, Zeichnen und Leerlauf. **Besser:** `.wasm` 32,7 statt 45,6 MB, kein Qt-Kit im Build, Oberfläche als prüfbare DOM-Elemente, Tastenlogik mit Unit-Tests.
+- **Noch unbelegt:** echte deutsche Tastatur, Safari/WebKit, Firefox, SEB, Windows. Das ist das größte Risiko.
+- **Empfehlung:** erst der Handtest (Prompt §7), dann `wx/web`. Fällt er durch, bleibt es bei Qt-WASM. Die nächste Prüfung läuft in jedem Fall mit Qt-WASM.
+- **Naheliegender nächster Schritt danach:** `gauge%` und `tab-panel%`, dann DrRacket selbst.
 
 ## Befunde nebenbei
 - **Fehler in `wx/qt/canvas.rkt` (alle Plattformen, nicht behoben):** Beim Loslassen einer Maustaste kehrt `mouse-cb` alle drei Tastenzustände um. `left-up` meldet deshalb die mittlere und die rechte Taste

@@ -9577,3 +9577,32 @@ bekommt auch gtk keine Aktivierung.
 **Methodik.** Vollläufe nicht über `| tail` laufen lassen (die Ausgabe der ersten Sektionen geht verloren); Rohdaten liegen in
 `tests/sweep/out/behavior-matrix-<sektion>.{gtk,qt}` und lassen sich dort nachdiffen.
 
+---
+
+## §87 — DOM-Shim statt Qt-WASM: Spike (macOS, 2026-12-30)
+
+Plan: `docs/2026-12-30_prompt.md`, Messwerte und Bewertung: `docs/2026-12-30_report-web-macos.md`. Code: `web-shim/`.
+
+**Aufbau.** `wx/qt/*.rkt` läuft unverändert (`PLT_QT=1`), nur die `shim_*`-Funktionen sind neu. `dom_shim.cpp` ist eine dünne `EM_ASM`-Brücke, die Oberfläche steckt in `dom-shim.js` (Fenster, Controls, Canvas,
+Zwischenablage), `dom-menus.js` (Menüs) und `dom-keys.js` (Tasten, ohne DOM, mit `node --test` prüfbar). `gen-stubs.py` füllt den Rest des Vertrags aus `shim.cpp` mit meldenden Stubs und bricht bei
+abweichender Signatur ab. Änderungen an JS/CSS brauchen kein Neu-Linken.
+
+**Bauen und testen** (Emscripten 4.0.7, kein Qt nötig):
+```bash
+source ~/emsdk/emsdk_env.sh
+emcmake cmake -S web-shim -B web-shim/build/dom -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build web-shim/build/dom
+node --test web-shim/test/keys.test.mjs
+node web-shim/tools/drive.mjs web-shim/build/dom web-shim/test/phase4.mjs <ausgabe>    # ebenso phase1, phase2-canvas, phase2-editor, phase3, phase3-win
+node qt-shim/wasm/tools/serve.mjs web-shim/build/dom 8099                              # von Hand: http://localhost:8099/index.html?prog=keys-probe.rkt
+```
+
+**Fallstricke**
+- **AltGr, Option, Akzenttasten** nie aus `keydown` übersetzen: Taste durchlassen und den Text aus dem `<textarea>` nehmen. Text während einer Komposition ignorieren, nach `compositionend` lesen.
+- **Cmd/Ctrl+C/X/V** nicht mit `preventDefault` sperren, sonst kommt kein `copy`/`cut`/`paste`. Racket bekommt die Taste erst aus diesem Ereignis (SEB liefert nur das Ereignis, §85.18).
+- **Shift-Ebene:** Kürzel wie `?:c:s:z` brauchen `shim_key_keysym` und den Tastencode in den oberen Bits von `mods`. Ohne `?:` prüft Rackets Keymap die andere Ebene nicht.
+- **Fokus:** Ein offenes Menü nimmt keinen DOM-Fokus. Jedes Fenster merkt sich sein Fokus-Widget. Den Fokus setzt der Shim, `mousedown` ist gesperrt (Safari fokussiert Buttons nicht von selbst).
+- **Dialogposition:** `wx/qt` überlässt sie dem Fenstermanager. Im Browser übernimmt der Shim das.
+- **Leerlauf-CPU** von Headless-Chrome immer gegen eine leere Seite messen (allein ≈ 10 %).
+- `measureUserAgentSpecificMemory` zählt den geteilten Heap offenbar je Thread, RSS ist aussagekräftiger.
+
+**Offener Fehler in `wx/qt/canvas.rkt` (alle Plattformen).** Beim Loslassen kehrt `mouse-cb` alle drei Tastenzustände um, `left-up` meldet daher Mitte und Rechts als gedrückt. Mit Qt-WASM bestätigt, Fix offen.

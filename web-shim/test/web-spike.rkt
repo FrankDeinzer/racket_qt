@@ -1,0 +1,67 @@
+;; Gate 4: menu bar, submenu, check item, context menu, nested modal dialogs, a timer that must keep running.
+;; Output: NOTE <what happened>, TICK <n>, STATE <n> <editor focus?> <check> <text>.
+(require racket/class racket/gui/base)
+(define (note . l) (printf "NOTE ~s\n" l))
+(define focus-text%
+  (class text%
+    (define focused? #f)
+    (define/public (focused) focused?)
+    (define/override (on-focus on?) (super on-focus on?) (set! focused? on?))
+    (super-new)))
+(define ctx-canvas%
+  (class canvas%
+    (inherit popup-menu)
+    (define/override (on-event e)
+      (case (send e get-event-type)
+        [(left-down) (note 'canvas-click)]
+        [(right-down)
+         (define m (new popup-menu% [popdown-callback (lambda (p e) (note 'popdown (send e get-event-type)))]))
+         (new menu-item% [label "First"] [parent m] [callback (lambda _ (note 'ctx-first))])
+         (define s (new menu% [label "More"] [parent m]))
+         (new menu-item% [label "Deep"] [parent s] [callback (lambda _ (note 'ctx-deep))])
+         (popup-menu m (send e get-x) (send e get-y))]
+        [else (void)]))
+    (super-new [paint-callback (lambda (c dc) (send dc draw-text "right click here" 10 10))])))
+
+(define f (new frame% [label "spike"] [width 560] [height 380]))
+(define mb (new menu-bar% [parent f]))
+(define file (new menu% [label "&File"] [parent mb]))
+(new menu-item% [label "&Open…"] [parent file] [shortcut #\O] [callback (lambda _ (note 'open))])
+(new separator-menu-item% [parent file])
+(define check (new checkable-menu-item% [label "&Wrap"] [parent file] [callback (lambda _ (note 'wrap (send check is-checked?)))]))
+(define sub (new menu% [label "&Recent"] [parent file]))
+(new menu-item% [label "one.rkt"] [parent sub] [callback (lambda _ (note 'recent 1))])
+(new menu-item% [label "two.rkt"] [parent sub] [callback (lambda _ (note 'recent 2))])
+(define edit (new menu% [label "&Edit"] [parent mb] [demand-callback (lambda (m) (note 'demand) (send late enable (positive? (send ed last-position))))]))
+(define late (new menu-item% [label "Needs text"] [parent edit] [callback (lambda _ (note 'late))]))
+(new menu-item% [label "Always"] [parent edit] [callback (lambda _ (note 'always))])
+
+(define ed (new focus-text%))
+(define ec (new editor-canvas% [parent f] [editor ed]))
+(define cc (new ctx-canvas% [parent f] [min-height 70] [stretchable-height #f]))
+(define row (new horizontal-panel% [parent f] [stretchable-height #f]))
+(define n 0)
+(void (new button% [parent row] [label "Dialog…"] [callback (lambda _ (ask))]))
+
+(define (ask)
+  (define d (new dialog% [label "Login"] [parent f] [width 320]))
+  (define a (new text-field% [parent d] [label "Name"] [callback (lambda (t e) (note 'a (send t get-value) (send e get-event-type)))]))
+  (define b (new text-field% [parent d] [label "Code"] [callback (lambda (t e) (note 'b (send t get-value) (send e get-event-type)))]))
+  (define r (new horizontal-panel% [parent d] [alignment '(right center)]))
+  (define result 'closed)
+  (define (done what) (set! result what) (send d show #f))
+  (new button% [parent r] [label "Ask"] [callback (lambda _ (note 'box (message-box "Sure?" "Really continue?" d '(yes-no caution))))])
+  (new button% [parent r] [label "Cancel"] [callback (lambda _ (done 'cancel))])
+  (new button% [parent r] [label "OK"] [style '(border)] [callback (lambda _ (done 'ok))])
+  (send a focus)
+  (note 'dialog-open)
+  (send d show #t)
+  (note 'dialog result (send a get-value) (send b get-value)))
+
+(define ticks 0)
+(void (new timer% [interval 200] [notify-callback (lambda () (set! ticks (add1 ticks)) (printf "TICK ~a\n" ticks)
+                                                     (printf "STATE ~a ~a ~a ~s\n" ticks (send ed focused) (send check is-checked?) (send ed get-text)))]))
+(send ec focus)
+(send f show #t)
+(printf "FRAME-SHOWN\n")
+(yield 'wait)

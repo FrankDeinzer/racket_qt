@@ -97,6 +97,7 @@ const DomShim = (() => {
     measureBox.appendChild(c);
     const r = c.getBoundingClientRect();
     c.remove();
+    if (get(id).kind === 'menubar') return [Math.ceil(r.width), barHeight(get(id))];
     return [Math.ceil(r.width), Math.ceil(r.height)];
   }
 
@@ -109,11 +110,18 @@ const DomShim = (() => {
     widgets.delete(id);
   }
 
+  // ---- menus (dom-menus.js); a menu bar takes its height from the client area of its window, as in QMainWindow ----
+  const menus = DomMenus({
+    newId: () => nextId++, make, emit, desktop: () => desktop,
+    relayout: (bar) => { if (bar.parent) { const w = get(bar.parent); layoutWindow(w, w.x, w.y, w.w, w.h); } },
+  });
+  const barHeight = (bar) => (bar && bar.menus.length ? menus.BAR_H : 0);
+
   // ---- windows: x/y is the origin of the client area, w/h its size (the title bar is outside, as in shim.cpp) ----
   function windowCreate(fn, ud) {
     const w = make('window', 'div', 0, 'dialog');
     w.hidden = true; w.el.hidden = true;
-    w.win = { frameless: false, float: false, min: [1, 1], max: [Infinity, Infinity], content: 0 };
+    w.win = { frameless: false, float: false, min: [1, 1], max: [Infinity, Infinity], content: 0, bar: 0, owner: 0, placed: false, cascadedFrom: 0 };
     w.cb.close = { fn, ud };
     const title = document.createElement('div');
     title.className = 'shim-title';
@@ -130,6 +138,7 @@ const DomShim = (() => {
     w.win.content = content.id;
     w.body = content.el;
     w.el.append(content.el);
+    w.el.addEventListener('keydown', (e) => tabKey(w, e));
     title.addEventListener('pointerdown', (e) => { if (!(/** @type {Element} */ (e.target).closest('.shim-close'))) dragWindow(e, w, ''); });
     /** @type {HTMLElement} */ (title.querySelector('.shim-close')).addEventListener('click', () => emit(w, 'close'));
     w.el.addEventListener('pointerdown', () => raise(w), true);
@@ -149,7 +158,9 @@ const DomShim = (() => {
     Object.assign(w, { x: cx, y: cy, w: cw, h: ch });
     Object.assign(w.el.style, { left: cx + 'px', top: (cy - top) + 'px', width: cw + 'px', height: (ch + top) + 'px' });
     const c = get(w.win.content);
-    if (c.w !== cw || c.h !== ch || c.y !== top) place(c, 0, top, cw, ch);
+    const bar = widgets.get(w.win.bar), bh = barHeight(bar);
+    if (bar) place(bar, 0, top, cw, bh);
+    if (c.w !== cw || c.h !== ch - bh || c.y !== top + bh) place(c, 0, top + bh, cw, Math.max(1, ch - bh));
     return [cx !== x || cy !== y, cw !== width || ch !== height];
   }
   function requestGeometry(w, x, y, width, height) {
@@ -218,12 +229,40 @@ const DomShim = (() => {
     const w = widgets.get(win.win.focus);
     if (w && isShown(w) && !win.el.contains(document.activeElement)) focus(w.id);
   }
+  /** Tab from a native control (a canvas hands Tab to Racket): stay inside the window, in creation order like Qt. */
+  function tabKey(w, e) {
+    if (e.key !== 'Tab' || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+    e.preventDefault();
+    const all = /** @type {HTMLElement[]} */ ([...w.body.querySelectorAll(FOCUSABLE)]).filter((el) => el.offsetParent !== null && !el.closest('[inert]'));
+    const i = all.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+    all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length]?.focus();
+  }
+  /** The window manager's job: Racket has not asked for a position (wx/qt's `center` does nothing), so dialogs go over their owner, others cascade. */
+  function firstPlace(w) {
+    w.win.placed = true;
+    const o = widgets.get(w.win.owner), a = widgets.get(active);
+    if (o && !o.hidden) { centre(w, o); return; }
+    layoutWindow(w, a ? a.x + 24 : 0, a ? a.y + 24 : 0, w.w, w.h);
+    emit(w, 'move', w.x, w.y);
+    w.win.cascadedFrom = active;
+  }
+  function centre(w, over) {
+    layoutWindow(w, Math.round(over.x + (over.w - w.w) / 2), Math.round(over.y + (over.h - w.h) / 3), w.w, w.h);
+    emit(w, 'move', w.x, w.y);
+  }
+  /** Without shim_window_set_owner (older wx/qt): a window that is locked right after another one was opened from it is that one's owner. */
+  function lockedBy(w) {
+    const d = widgets.get(active);
+    if (d && d.win.cascadedFrom === w.id) { d.win.cascadedFrom = 0; centre(d, w); }
+  }
   function setWindowShown(w, on) {
     if (on === !w.hidden) return;
+    if (!w.win.float) menus.close();
+    if (on && !w.win.placed) firstPlace(w);
     setShown(w, on);
     if (on) { raise(w); return; }
     stack = stack.filter((id) => id !== w.id);
-    if (active === w.id) activate([...stack].reverse().find((id) => !get(id).win.float) || 0);
+    if (active === w.id) activate([...stack].reverse().find((id) => !get(id).win.float && get(id).enabled) || 0);
   }
 
   // ---- controls ----
@@ -445,6 +484,7 @@ const DomShim = (() => {
       measureBox = document.createElement('div');
       measureBox.className = 'shim-measure';
       desktop.append(measureBox);
+      menus.install();                                       // before the listeners below: an open menu comes first
       // Focus never follows the browser's default (Safari does not focus buttons, a click on a label would drop the focus): do it here.
       desktop.addEventListener('mousedown', (e) => e.preventDefault());
       desktop.addEventListener('pointerdown', (e) => {
@@ -485,10 +525,11 @@ const DomShim = (() => {
       requestGeometry(w, w.x, w.y, w.w, w.h);
     },
     windowShow(id, on) { setWindowShown(get(id), !!on); },
+    windowOwner(id, owner) { get(id).win.owner = owner; },
     windowX: (id) => get(id).x,
     windowY: (id) => get(id).y,
 
-    geometry(id, x, y, width, height) { const w = get(id); if (w.kind === 'window') requestGeometry(w, x, y, width, height); else place(w, x, y, width, height); },
+    geometry(id, x, y, width, height) { const w = get(id); if (w.kind === 'window') { w.win.placed = true; w.win.cascadedFrom = 0; requestGeometry(w, x, y, width, height); } else place(w, x, y, width, height); },
     sizeHint,
     visible(id, on) { const w = get(id); if (w.kind === 'window') { setWindowShown(w, !!on); return; } setShown(w, !!on); },
     enabled(id, on) {
@@ -496,12 +537,27 @@ const DomShim = (() => {
       w.enabled = !!on;
       w.el.inert = !on;                                      // blocks mouse, focus and keyboard for the whole subtree
       w.el.setAttribute('aria-disabled', String(!on));
+      if (w.kind === 'window' && !on) { menus.close(); lockedBy(w); }
+      if (w.kind === 'window' && on && active === w.id) restoreFocus(w);
     },
     focus,
     screenX: (id, x) => Math.round(get(id).body.getBoundingClientRect().left + x),
     screenY: (id, y) => Math.round(get(id).body.getBoundingClientRect().top + y),
     remove,
     setCb, watchNavKeys, watchFocus,
+
+    ...menus.api,
+    menubarAdd: (bar, id) => menus.api.menubarAdd(get(bar), id),
+    menubarEnable: (bar, pos, on) => menus.api.menubarEnable(get(bar), pos, on),
+    menubarRemove: (bar, pos) => menus.api.menubarRemove(get(bar), pos),
+    windowMenubar(id, barId) {
+      const w = get(id), bar = get(barId);
+      if (w.win.bar && w.win.bar !== barId) remove(w.win.bar);
+      w.win.bar = barId;
+      bar.parent = id;
+      w.el.insertBefore(bar.el, get(w.win.content).el);
+      layoutWindow(w, w.x, w.y, w.w, w.h);
+    },
 
     panelCreate(parent, border) { const w = make('panel', 'div', parent); w.el.classList.toggle('shim-border', !!border); return w.id; },
     buttonCreate,
@@ -523,6 +579,15 @@ const DomShim = (() => {
 
     labelCreate,
     labelText(id, s) { get(id).el.textContent = s; },
+    /** kind: 0 question/app, 1 warning, 2 error */
+    labelIcon(id, kind) { const { el } = get(id); el.textContent = ['?', '!', '\u00d7'][kind] || '?'; el.classList.add('shim-icon', 'shim-icon-' + kind); },
+    font(id, face, size, isPixels, bold, italic, underline) {
+      const generic = { Monospace: 'monospace', Serif: 'serif', 'Sans Serif': 'sans-serif', Cursive: 'cursive', Fantasy: 'fantasy' }[face];
+      Object.assign(get(id).el.style, {
+        ...(face ? { fontFamily: (generic || JSON.stringify(face)) + ', "DejaVu Sans"' } : {}), ...(size > 0 ? { fontSize: size + (isPixels ? 'px' : 'pt'), lineHeight: '1.25' } : {}),
+        fontWeight: bold ? 'bold' : 'normal', fontStyle: italic ? 'italic' : 'normal', textDecoration: underline ? 'underline' : 'none',
+      });
+    },
   };
 
   // Test hook, only with ?debug: the widget tree as plain data.
@@ -535,7 +600,7 @@ const DomShim = (() => {
       ...(w.sb ? { max: w.sb.max, page: w.sb.page, value: w.sb.value, vertical: w.sb.vertical } : {}),
       children: [...widgets.values()].filter((c) => c.parent === w.id).map(node),
     });
-    /** @type {any} */ (window).__shim = { dump: () => [...widgets.values()].filter((w) => !w.parent).map(node), stack: () => [...stack], stats };
+    /** @type {any} */ (window).__shim = { dump: () => [...widgets.values()].filter((w) => !w.parent).map(node), stack: () => [...stack], stats, menus: menus.dump };
   }
   return api;
 })();

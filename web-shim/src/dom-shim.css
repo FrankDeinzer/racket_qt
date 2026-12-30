@@ -41,3 +41,18 @@ button.shim-button:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -
 .shim-thumb { position: absolute; background: #aab1bc; border-radius: 5px; }
 .shim-vertical > .shim-thumb { left: 2px; right: 2px; } .shim-horizontal > .shim-thumb { top: 2px; bottom: 2px; }
 .shim-thumb:hover { background: #8a93a1; }
+
+.shim-menubar { background: #e9ebef; border-bottom: 1px solid #c3c8d0; display: flex; overflow: hidden; }
+.shim-menubar-item { padding: 0 10px; line-height: 23px; white-space: pre; cursor: default; }
+.shim-menubar-item:hover, .shim-menubar-item.shim-sel { background: #c9d6ea; }
+.shim-menu { position: absolute; z-index: 100000; box-sizing: border-box; padding: 4px 0; background: #fff; border: 1px solid #9aa1ac; box-shadow: 0 4px 14px rgb(0 0 0 / .25); cursor: default; }
+.shim-menu-item { display: flex; line-height: 22px; padding-right: 10px; white-space: pre; }
+.shim-menu-item.shim-sel { background: #2f6fd0; color: #fff; }
+.shim-menu-item[aria-disabled="true"], .shim-menubar-item[aria-disabled="true"] { color: #a2a8b2; }
+.shim-menu-check { width: 24px; text-align: center; flex: none; }
+.shim-menu-text { flex: 1; }
+.shim-menu-hint { padding-left: 28px; opacity: .7; }
+.shim-menu-sep { height: 1px; margin: 4px 0; background: #d5d9df; }
+
+.shim-icon { min-width: 48px; min-height: 48px; border-radius: 50%; justify-content: center; font-size: 32px; color: #fff; background: #2f6fd0; }
+.shim-icon-1 { background: #d08a00; } .shim-icon-2 { background: #c33; }
