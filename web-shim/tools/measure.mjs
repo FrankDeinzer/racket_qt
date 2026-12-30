@@ -42,6 +42,7 @@ async function once(dir) {
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.method !== 'Runtime.consoleAPICalled') return;
+    result['first line s'] ??= (performance.now() - start) / 1000;   // download, file system and boot files are done
     for (const line of d.params.args.map((a) => a.value ?? '').join(' ').split('\n')) {
       const b = /BENCH (\S+) ([\d.]+)/.exec(line);
       if (b) result[b[1] + ' ms'] = Number(b[2]);
