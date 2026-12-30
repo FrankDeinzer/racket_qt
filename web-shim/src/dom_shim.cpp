@@ -195,10 +195,20 @@ void shim_get_mouse_state(int* out_x, int* out_y, int* out_flags)
     *out_flags = EM_ASM_INT({ return DomShim.pointerFlags(); });
 }
 
-// ---- clipboard: Racket's own text; the bridge to the browser's clipboard events is phase 3 --------------------------------
-static std::string clip;
-void shim_clipboard_set_text(const char* utf8, int mode) { if (!mode) clip = utf8 ? utf8 : ""; }
-const char* shim_clipboard_get_text(int mode) { return mode ? "" : clip.c_str(); }
-int shim_clipboard_has_text(int mode) { return !mode && !clip.empty(); }
+// ---- clipboard (text lives in dom-shim.js; mode 1 = X11 selection, does not exist here) ------------------------------------
+void shim_clipboard_set_text(const char* utf8, int mode) { if (!mode) EM_ASM({ DomShim.clipboardWrite(UTF8ToString($0)); }, utf8 ? utf8 : ""); }
+const char* shim_clipboard_get_text(int mode)
+{
+    static char* out = nullptr;   // valid until the next call, like shim.cpp
+    if (mode) return "";
+    free(out);
+    out = static_cast<char*>(EM_ASM_PTR({ return stringToNewUTF8(DomShim.clipboardRead()); }));
+    return out;
+}
+int shim_clipboard_has_text(int mode) { return mode ? 0 : EM_ASM_INT({ return DomShim.clipboardRead() ? 1 : 0; }); }
+void shim_wasm_set_selection(const char* utf8) { EM_ASM({ DomShim.setSelection(UTF8ToString($0)); }, utf8 ? utf8 : ""); }
+
+// ---- keyboard: the "keycode" of a letter chord is its capital (dom-keys.js), level 1 = with Shift --------------------------
+int shim_key_keysym(int keycode, int level) { return keycode >= 'A' && keycode <= 'Z' ? (level ? keycode : keycode + 32) : 0; }
 
 }  // extern "C"

@@ -1,0 +1,36 @@
+;; Phase 3: an editor with the usual shortcuts. Every change prints TEXT <content>, every key KEY <code> <c s m a flags>.
+(require racket/class racket/gui/base ffi/unsafe)
+(define probe-text%
+  (class text%
+    (inherit get-text)
+    (define/augment (after-insert s l) (report))
+    (define/augment (after-delete s l) (report))
+    (define/private (report) (printf "TEXT ~s\n" (get-text)))
+    (define/override (on-char e)
+      (unless (eq? (send e get-key-code) 'release)
+        (printf "KEY ~s ~a~a~a~a\n" (send e get-key-code) (if (send e get-control-down) "c" "") (if (send e get-shift-down) "s" "")
+                (if (send e get-meta-down) "m" "") (if (send e get-alt-down) "a" "")))
+      (super on-char e))
+    (super-new)))
+(define f (new frame% [label "keys"] [width 500] [height 200]))
+(define ed (new probe-text%))
+(define ec (new editor-canvas% [parent f] [editor ed]))
+(send ed set-max-undo-history 100)
+(define km (send ed get-keymap))
+(for ([b '(("copy" "c:c") ("cut" "c:x") ("paste" "c:v") ("undo" "c:z") ("redo" "?:c:s:z") ("all" "c:a"))]
+      [op (list (lambda () (send ed copy)) (lambda () (send ed cut)) (lambda () (send ed paste)) (lambda () (send ed undo))
+                (lambda () (send ed redo)) (lambda () (send ed select-all)))])
+  (send km add-function (car b) (lambda (e ev) (op) #t))
+  (send km map-function (cadr b) (car b)))
+(void (new button% [parent f] [label "Set"] [callback (lambda (b e) (send the-clipboard set-clipboard-string "from racket" 0) (printf "SET\n"))]))
+;; Selection mirror for the browser's copy event, as in qt-shim/wasm/test/drracket-main.rkt.
+(define set-selection (get-ffi-obj "shim_wasm_set_selection" (ffi-lib #f) (_fun _string -> _void)))
+(define last-sel "")
+(void (new timer% [interval 100]
+           [notify-callback (lambda ()
+                              (define s (send ed get-text (send ed get-start-position) (send ed get-end-position)))
+                              (unless (equal? s last-sel) (set! last-sel s) (set-selection s)))]))
+(send ec focus)
+(send f show #t)
+(printf "FRAME-SHOWN\n")
+(yield 'wait)

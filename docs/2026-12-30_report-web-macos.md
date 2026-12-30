@@ -1,6 +1,6 @@
 # Report 2026-12-30 (macOS): Spike DOM-Shim
 
-Zu `docs/2026-12-30_prompt.md`. Stand: **Phasen 0 bis 2 abgeschlossen, Gates 0 bis 2 bestanden.** Phasen 3–5 offen.
+Zu `docs/2026-12-30_prompt.md`. Stand: **Phasen 0 bis 3 umgesetzt. Gates 0 bis 2 bestanden, Gate 3 im automatischen Teil; der Handtest mit echter Tastatur steht aus.** Phasen 4–5 offen.
 
 ## Sync
 Vorher per Fast-Forward aktualisiert: Umbrella `b00b0fc` → `35a3f98`, gui `68746adc` → `64a1e7ef`. `draw` und `racket-wasm-backend` waren aktuell.
@@ -84,6 +84,35 @@ Rad, Scrollbar, Fokus, exakte Pixel, Resize). Alle PASS, ebenso `phase1.mjs`.
 - Tasten übersetzt `dom-keys.js` ohne DOM-Zugriff. AltGr und Option sind angelegt, aber **ungeprüft** (Phase 3).
 - Die Zwischenablage ist bisher nur Rackets eigener Text, ohne Verbindung zum Browser (Phase 3).
 - HiDPI: Racket zeichnet mit Skalierung 1, auf Retina-Schirmen wird das Bild hochskaliert.
+
+## Phase 3 — Tastatur und Zwischenablage
+
+59 von 210 Funktionen echt (neu: `shim_wasm_set_selection`, `shim_key_keysym`).
+
+| Prüfung | Ergebnis |
+|---|---|
+| `node --test web-shim/test/keys.test.mjs` (Umsetzung als reine Funktion: US, deutscher Mac, deutsches Windows) | 7/7 Tests |
+| `phase3.mjs` (Chrome, Mac-Ereignisse) | 27/27 PASS |
+| `phase3-win.mjs` (Chrome, Windows-Ereignisse, `navigator.platform` = `Win32`) | 27/27 PASS |
+| Regression `phase1`, `phase2-canvas`, `phase2-editor` | PASS, `on-char` weiter 3–4 ms |
+
+**Grenze:** Die Ereignisse sind nachgebildet, nach Spezifikation und bekanntem Browserverhalten, nicht an einer echten Tastatur aufgezeichnet. AltGr, Option und Akzenttasten gelten erst nach dem Handtest als belegt.
+
+**So funktioniert es**
+- Eindeutige Zeichen, Sondertasten und Kürzel kommen aus `keydown`. Was der Browser erst zusammensetzt (AltGr, Option, Akzenttasten, Eingabemethoden), kommt als fertiger Text aus dem versteckten `<textarea>`.
+  Damit entscheidet das echte Layout, nicht eine Tabelle. AltGr und Option erscheinen in Racket nicht als Modifikator.
+- `copy`/`cut`/`paste`: Der Shim beantwortet das Ereignis sofort aus dem Auswahl-Spiegel und schickt Racket danach die Taste. Er braucht kein `keydown`, das SEB nicht liefert (HACKING §85.18). CRLF wird zu LF.
+- Kopieren über ein Racket-Menü oder Programm nutzt `navigator.clipboard`. Mit der privaten Zwischenablage von SEB wird das voraussichtlich nicht gehen.
+- Browser-Kürzel wie Cmd/Ctrl+S, +R, +F, +P und F5 werden auf der ganzen Seite abgefangen.
+- Bei Cmd/Ctrl+Umschalt+Buchstabe erhält Racket auch das Zeichen der anderen Shift-Ebene (`?:c:s:z`).
+
+**Bekannte Grenzen**
+- Cmd/Ctrl+W, +N und +T lassen sich in normalen Browsern nicht abfangen.
+- Der Auswahl-Spiegel wird vom Racket-Programm alle 100 ms aktualisiert (wie bei Qt-WASM). Wer schneller kopiert, erhält die vorige Auswahl.
+- Einfügen über ein Racket-Menü liefert den zuletzt bekannten Text, nicht den aktuellen des Systems.
+- Ctrl+Alt+Sonderzeichen gilt außerhalb des Macs als AltGr-Zeichen und ist als Kürzel nicht nutzbar.
+
+**Gegenproben:** AltGr als Kürzel gewertet, fehlende Shift-Ebene, ignorierte Akzenttaste, Kürzel statt Zwischenablage-Ereignis, fehlender Auswahl-Spiegel und Text während der Komposition: alle sechs erkannt.
 
 ## Befunde nebenbei
 - **Fehler in `wx/qt/canvas.rkt` (alle Plattformen, nicht behoben):** Beim Loslassen einer Maustaste kehrt `mouse-cb` alle drei Tastenzustände um. `left-up` meldet deshalb die mittlere und die rechte Taste

@@ -254,7 +254,7 @@ const DomShim = (() => {
     keys.tabIndex = -1;
     for (const [k, v] of Object.entries({ autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Editor' })) keys.setAttribute(k, v);
     w.el.append(surface, keys);
-    w.cv = { surface, keys, ctx: surface.getContext('2d'), image: null, dirty: false, policy: 'click', wheel: [0, 0] };
+    w.cv = { surface, keys, ctx: surface.getContext('2d'), image: null, dirty: false, policy: 'click', wheel: [0, 0], dead: false };
     w.cb.expose = { fn, ud };
 
     const mouse = (type, e, buttons) => {
@@ -283,16 +283,64 @@ const DomShim = (() => {
 
     keys.addEventListener('keydown', (e) => key(w, 0, e));
     keys.addEventListener('keyup', (e) => key(w, 1, e));
+    // Text that only the browser can compose (AltGr, Option, dead keys, input methods): whatever ends up in the textarea was typed.
+    let composing = false;
+    const flush = () => {
+      const text = keys.value;
+      keys.value = '';
+      for (const c of text) if (c >= ' ') sendKey(w, 0, DomKeys.typed(/** @type {number} */ (c.codePointAt(0)), pointer.mods & 1));
+    };
+    keys.addEventListener('compositionstart', () => { composing = true; });
+    keys.addEventListener('compositionend', () => { composing = false; w.cv.dead = false; flush(); });
+    keys.addEventListener('input', () => { if (!composing) flush(); });
     return w.id;
   }
   function key(w, type, e) {
-    if (e.isComposing) return;
+    if (e.isComposing || e.keyCode === 229) return;                      // 229: the key belongs to an input method (Safari ends a composition so)
+    if (e.key === 'Dead') { if (type === 0) w.cv.dead = true; return; }
     const k = DomKeys.translate(e, isMac);
     if (!k) return;
+    if (type === 0 && k.clip) return;                                    // comes back as copy/cut/paste event, see clipboard below
+    if (type === 0 && k.key < 0x01000000) {
+      const afterDead = w.cv.dead && k.text;
+      w.cv.dead = false;
+      if (k.input || afterDead) return;                                  // comes back as text, see flush()
+    }
     e.preventDefault();
-    if (type === 0) { stats.keys++; stats.keyAt = performance.now(); }
-    emit(w, 'key', type, k.key, k.text, k.mods);
+    sendKey(w, type, k);
   }
+  function sendKey(w, type, k) {
+    if (type === 0) { stats.keys++; stats.keyAt = performance.now(); }
+    emit(w, 'key', type, k.key, k.text, k.mods | (k.scan || 0) << 8);
+  }
+
+  // ---- clipboard ----
+  // Racket reads and writes `clip`. The browser hands out the system clipboard only during a copy/cut/paste event and wants the answer at
+  // once, but Racket copies later in its own thread: answer from `selection`, which Racket keeps up to date, then send Racket the key.
+  // Safe Exam Browser delivers only these events, no keydown (HACKING §85.18).
+  let clip = '', selection = '';
+  const CLIP_KEYS = { copy: 0x43, cut: 0x58, paste: 0x56 };
+  function clipboardEvent(e) {
+    const own = document.activeElement?.closest('.shim-canvas'), w = own instanceof HTMLElement ? get(Number(own.dataset.shimId)) : null;
+    if (!w || !e.clipboardData) return;                                  // not ours, e.g. a text field of the surrounding page
+    e.preventDefault();
+    if (e.type === 'paste') {
+      const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
+      if (!text) return;
+      clip = text;
+    } else if (selection) {
+      e.clipboardData.setData('text/plain', selection);
+      clip = selection;
+    }
+    sendKey(w, 0, { key: CLIP_KEYS[e.type], text: 0, mods: 2 });
+  }
+  function clipboardWrite(text) {
+    if (text === clip) return;                                           // Racket's own copy after a copy event: already there
+    clip = text;
+    // Edit menu: no event to answer. Works in a normal browser shortly after a click, not with SEB's private clipboard.
+    navigator.clipboard?.writeText(text).catch(() => {});
+  }
+
   // Qt reports 120 per wheel notch, racket/gui scrolls at least one step per event. Trackpads send many small pixel deltas: collect
   // them until a notch (100 px) is full. dx keeps the browser's sign (right = positive), which wx/qt maps to 'wheel-right.
   function wheel(w, e) {
@@ -407,6 +455,10 @@ const DomShim = (() => {
         const own = /** @type {Element} */ (e.target).closest('.shim-w');
         if (own instanceof HTMLElement) { const w = get(Number(own.dataset.shimId)); windowOf(w).win.focus = w.id; }
       });
+      for (const n of ['copy', 'cut', 'paste']) document.addEventListener(n, clipboardEvent);
+      // WebKit offers copy/cut without a browser selection only if these are claimed.
+      for (const n of ['beforecopy', 'beforecut']) document.addEventListener(n, (e) => { if (document.activeElement?.closest('.shim-canvas')) e.preventDefault(); });
+      window.addEventListener('keydown', (e) => { if (DomKeys.isBrowserShortcut(e, isMac)) e.preventDefault(); });
       desktop.addEventListener('contextmenu', (e) => e.preventDefault());
       const track = (e) => { Object.assign(pointer, { x: Math.floor(e.clientX), y: Math.floor(e.clientY), buttons: buttonBits(e.buttons), mods: mods(e), caps: e.getModifierState('CapsLock') }); };
       for (const n of ['pointerdown', 'pointermove', 'pointerup']) window.addEventListener(n, track, true);
@@ -454,6 +506,7 @@ const DomShim = (() => {
     panelCreate(parent, border) { const w = make('panel', 'div', parent); w.el.classList.toggle('shim-border', !!border); return w.id; },
     buttonCreate,
     buttonLabel(id, s) { get(id).el.textContent = stripMnemonic(s); },
+    clipboardWrite, clipboardRead: () => clip, setSelection(text) { selection = text; },
     canvasCreate, blit, repaint,
     canvasPolicy(id, policy) { const c = get(id).cv; if (c.policy === 'none') return; c.policy = policy; c.keys.tabIndex = policy === 'tab' ? 0 : -1; },
     width: (id) => get(id).w,

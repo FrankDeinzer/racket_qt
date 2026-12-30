@@ -68,6 +68,7 @@ target_link_options(racket_dom PRIVATE
   -lembind -sFETCH -sUSE_ZLIB=1 -sALLOW_TABLE_GROWTH=1 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=256MB
   -sSTACK_SIZE=5MB -sPTHREAD_POOL_SIZE=6 -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0
   "-sEXPORTED_RUNTIME_METHODS=FS,FS_createPath,FS_createDataFile,FS_createPreloadedFile,FS_unlink,addRunDependency,removeRunDependency,getValue,setValue,UTF8ToString,stringToUTF8,addFunction,removeFunction,HEAPU8,HEAP32"
+  "-sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=$stringToNewUTF8"
   "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_setThrew,_memcpy,_memset")
 
 # --- the Racket file tree as a separate package: relinking the module does not repack 170 MB --------------------------------

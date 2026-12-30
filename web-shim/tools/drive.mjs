@@ -1,6 +1,6 @@
 // Drives one Racket program on the DOM shim in headless Chrome with real browser input (DevTools protocol, Node built-ins only).
 // usage: node drive.mjs <build-dir> <test.mjs> <out-dir>     (several runs in parallel are fine, ports are chosen freely)
-// The test module exports `prog` (file name) and `run(t)`; t.check() records results, exit code 1 if one failed.
+// The test module exports `prog` (file name), `run(t)` and optionally `platform` (navigator.platform); t.check() records results, exit code 1 if one failed.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ const [DIR, TEST, OUT] = process.argv.slice(2).map((p) => resolve(p));
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.ttf': 'font/ttf' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const { prog, run } = await import(pathToFileURL(TEST));
+const { prog, run, platform } = await import(pathToFileURL(TEST));
 
 mkdirSync(OUT, { recursive: true });
 const profile = join(OUT, 'profile');
@@ -81,14 +81,16 @@ try {
     async clickAt(x, y) { await glide(x, y); await mouse('mousePressed', x, y, { button: 'left', clickCount: 1, buttons: 1 }); await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 }); },
     async click(sel, text) { await t.clickAt(...await t.at(sel, text)); },
     async drag([x0, y0], [x1, y1]) { await glide(x0, y0); await mouse('mousePressed', x0, y0, { button: 'left', clickCount: 1, buttons: 1 }); await glide(x1, y1, 1); await mouse('mouseReleased', x1, y1, { button: 'left', clickCount: 1 }); },
-    async key(key, code, vk, modifiers = 0, text) {
-      await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, text });
+    /** commands: editor commands of the browser, e.g. ['copy'], which headless Chrome does not derive from the chord */
+    async key(key, code, vk, modifiers = 0, text, commands) {
+      await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers, text, commands });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, modifiers });
     },
     async shot(name) { const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(OUT, name + '.png'), Buffer.from(s.data, 'base64')); },
   };
   await send('Runtime.enable'); await send('Page.enable');
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });   // headless pages are unfocused until the first click
+  if (platform) await send('Emulation.setUserAgentOverride', { userAgent: await js('navigator.userAgent'), platform });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?debug&prog=${prog}` });
   await run(t);
   const exc = consoleLines.filter((l) => /^EXC |START-FAILED|context\.\.\.:/.test(l));
