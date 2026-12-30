@@ -9592,11 +9592,14 @@ abweichender Signatur ab. Änderungen an JS/CSS brauchen kein Neu-Linken.
 **Bauen und testen** (Emscripten 4.0.7, kein Qt nötig):
 ```bash
 source ~/emsdk/emsdk_env.sh
-emcmake cmake -S web-shim -B web-shim/build/dom-94 -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build web-shim/build/dom-94   # Image: web-shim/build/image-94
+racket web-shim/tools/make-image.rkt lehre                  # Dateibaum eines Profils, siehe „Paketliste“
+emcmake cmake -S web-shim -B web-shim/build/dom-94-lehre -G Ninja -DCMAKE_BUILD_TYPE=Release -DIMAGE_TREE=$PWD/web-shim/build/image-94-lehre/tree && cmake --build web-shim/build/dom-94-lehre
 node --test web-shim/test/keys.test.mjs
-node web-shim/tools/drive.mjs web-shim/build/dom-94 web-shim/test/phase4.mjs <ausgabe>    # ebenso phase1, phase2-canvas, phase2-editor, phase3, phase3-win, print, drracket-tabs
-node web-shim/tools/drive.mjs web-shim/build/dom-94 web-shim/test/drracket-teach.mjs <ausgabe>    # Lehrpakete und plot, etwa 2 min, nur mit Images ab 9.4
-node qt-shim/wasm/tools/serve.mjs web-shim/build/dom-94 <port>                              # von Hand: http://localhost:8099/index.html?prog=keys-probe.rkt
+node web-shim/tools/drive.mjs web-shim/build/dom-94-lehre web-shim/test/phase4.mjs <ausgabe>    # ebenso phase1, phase2-canvas, phase2-editor, phase3, phase3-win, print, drracket-tabs
+node web-shim/tools/drive.mjs web-shim/build/dom-94-lehre web-shim/test/drracket-teach.mjs <ausgabe>    # Lehrpakete und plot, etwa 2 min
+PART=0/2 node web-shim/tools/drive.mjs web-shim/build/dom-94-lehre web-shim/test/drracket-packages.mjs <ausgabe>    # jedes Paket der Liste, dazu PART=1/2, je etwa 2 min
+node web-shim/tools/measure.mjs 5 DRRACKET-LOADED 'prog=drracket-main.rkt&max' <ausgabe> <build> [<build> …]    # Startzeit und Speicher, sonst nichts laufen lassen
+node qt-shim/wasm/tools/serve.mjs web-shim/build/dom-94-lehre <port>                              # von Hand: http://localhost:8099/index.html?prog=keys-probe.rkt
 ```
 
 **Fallstricke**
@@ -9624,6 +9627,27 @@ node qt-shim/wasm/tools/serve.mjs web-shim/build/dom-94 <port>                  
   Baums legen und mit `-DIMAGE_TREE=<Kopie>` bauen. Taugt für Änderungen, die keine exportierten Makros oder Namen betreffen. Der volle Weg (§85.4) braucht Racket 9.3 auf dem Host und für Qt das WASM-Kit 6.11.2; beides fehlt seit Ende 2026 auf dem Mac.
 
 **Offener Fehler in `wx/qt/canvas.rkt` (alle Plattformen).** Beim Loslassen kehrt `mouse-cb` alle drei Tastenzustände um, `left-up` meldet daher Mitte und Rechts als gedrückt. Mit Qt-WASM bestätigt, Fix offen.
+
+### Paketliste (`web-shim/packages.rktd`, 2026-12-30)
+
+Welche Pakete im Browser-Image stecken, steht nur in `web-shim/packages.rktd`, für die Web- und die Qt-Version: je Paket `on`/`off` für die Profile `pruefung` und `lehre`. Das Profil wird beim Bauen gewählt.
+**Der Inhalt des Prüfungsprofils ist vorläufig** (vom Nutzer noch nicht bestätigt).
+
+**Paket an- oder abschalten:** Zeile ändern, dann (zusammen etwa 1 min, ohne Paket-Build):
+```bash
+racket web-shim/tools/make-image.rkt pruefung            # schreibt web-shim/build/image-94-pruefung/tree und zeigt Pakete, Abhängigkeiten, Größen; nur Bericht: --report
+cmake --build web-shim/build/dom-94-pruefung             # Web-Version; für Qt ist derselbe Baum -DRACKET_SHARE_DIR
+```
+**Neues Paket in die Liste aufnehmen:** Zeile ergänzen, Programm in `web-shim/test/drracket-packages.mjs` ergänzen (der Test verlangt es), dann einmal den Paket-Build (9 min) und wie oben weiter:
+```bash
+cd third_party/racket-wasm-backend && racket build/main.rkt app ../../qt-shim/wasm/app --dest <app> --racket <racket 9.4> --scheme $PWD/.work/racket/racket/src/ChezScheme/tarm64osx/bin/tarm64osx/scheme; cd ../..
+python3 -I qt-shim/wasm/tools/unpack-share.py <app>/share.data.js <app>/share.data $PWD/qt-shim/build/share-94-all        # absoluter Pfad, sonst „path escapes the output directory“
+```
+- Der Paket-Build enthält alle nutzbaren Einträge, auch die abgeschalteten. `make-image.rkt` wählt daraus die Abhängigkeitshülle, filtert `links.rktd` und baut den Info-Cache neu. `/profile.json` im Image sagt, was drin ist; die Tests richten sich danach.
+- **`off` heißt nicht immer „nicht drin“:** `htdp-lib` braucht `slideshow-lib`, `plai-lib`, `r5rs-lib` und `srfi-lib`, sie sind deshalb auch im Prüfungsprofil. Der Bericht führt sie getrennt auf.
+- Fehler gibt es bei unbekanntem Paket, doppeltem Eintrag, falschem Wert, unbekanntem Profil und beim Einschalten eines „nicht-nutzbar“-Pakets.
+- **`#!r6rs` läuft im Image nicht:** `r6rs` sucht Bibliotheken im Verzeichnis nach Quelldateien, das Image enthält nur Bytecode. Auch in allen früheren Images.
+- `raco setup` meldet im Paket-Build Fehler zu `srfi/32`, `srfi/42` und `drracket/private/launcher-*`: Quellen fehlen beim zweiten Durchlauf, der Bytecode ist vollständig (verglichen).
 
 ### Racket 9.4 (macOS, 2026-12-30)
 
@@ -9659,4 +9683,4 @@ Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wa
 - **DrRacket 9.4 verlangt beim Start eine `racket`-Programmdatei** (`find-exe`, für „Run program in separate process“). Fix: `find-exe-optional.patch`. Die Option selbst kann im Browser nicht funktionieren.
 - **Mit `htdp-lib` startet DrRacket ohne gewählte Sprache.** `drracket-main.rkt` setzt deshalb „Determine language from source“ als Voreinstellung.
 - Lehrsprachen zeigen unten rechts im Editor eine große Beschriftung mit eigenem Menü. Tests klicken links.
-- CMake bemerkt geänderte Dateien im Image-Baum nicht, nur neue oder fehlende: `payload.js` und `payload.data` vorher löschen.
+- CMake packt das Image neu, wenn `profile.json` neuer ist (schreibt `make-image.rkt`). Von Hand geänderte Dateien im Baum bemerkt es nicht: `payload.js` und `payload.data` vorher löschen.
