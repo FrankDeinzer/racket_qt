@@ -18,7 +18,7 @@
    #:once-each
    ["--payload" d "unpacked package build (default qt-shim/build/share-94-all)" (set! payload (path->complete-path d))]
    ["--runtime" d "racket directory of the fork's build tree" (set! runtime (path->complete-path d))]
-   ["--out" d "tree to write (default web-shim/build/image-94-<profile>/tree)" (set! out (path->complete-path d))]
+   ["--out" d "tree to write (default web-shim/build/image-94-em5-<profile>/tree)" (set! out (path->complete-path d))]
    ["--all" "every usable package of the list, for tests" (set! all? #t)]
    ["--report" "only print the report" (set! report-only? #t)]
    #:args ([name "?"])
@@ -26,7 +26,7 @@
    (cond [all? 'alles]
          [(memq p profiles) p]
          [else (raise-user-error (format "Profil ~a gibt es nicht, möglich sind: ~a" name (string-join (map symbol->string profiles) ", ")))])))
-(unless out (set! out (from-top (format "web-shim/build/image-94-~a/tree" profile))))
+(unless out (set! out (from-top (format "web-shim/build/image-94-em5-~a/tree" profile))))
 
 (define entries (read-packages))
 (define chosen (for/list ([e entries] #:when (if all? (not (entry-reason e)) (hash-ref (entry-on e) profile))) (entry-name e)))
