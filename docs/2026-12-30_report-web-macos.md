@@ -240,7 +240,7 @@ Beides sind Fehler in Racket-Code, vom Nutzer zur Korrektur freigegeben. Die Bes
 
 **Das Image ist nicht mit dem dokumentierten Weg (§85.4) gebaut.** Er braucht ein Racket 9.3 auf dem Mac, dort liegt nur noch 9.4. Stattdessen hat das Racket 9.3 aus dem Image selbst die zwei Module übersetzt (`web-shim/tools/compile-in-image.mjs`),
 und nur diese zwei `.zo` sind in einer Kopie des Baums ausgetauscht (`web-shim/build/image-fix/tree`). Gegenprobe: das unveränderte Druckmodul wird so 22 351 statt 22 381 Bytes groß, das ungekürzte DrRacket-Modul 112 100 statt 111 853.
-Der Patch in `package-patches/` ist gegen den Paketstand 9.3 auf Anwendbarkeit geprüft, aber noch durch keinen vollen Build gelaufen. Der DOM-Build liegt in `web-shim/build/dom-fix`.
+Der Patch in `package-patches/` ist gegen den Paketstand 9.3 auf Anwendbarkeit geprüft, seit Phase 9 ist er auch durch den regulären Build mit 9.4 gelaufen. Der DOM-Build liegt in `web-shim/build/dom-fix`.
 
 **Prüfungsversion** (`qt-shim/build/wasm-drracket`): unverändert (Prüfsumme vorher/nachher gleich), enthält beide Fehler weiterhin. Für Qt ist nur eine Kopie mit ausgetauschtem Datenpaket geprüft; neu linken geht auf diesem Mac nicht, das Qt-WASM-Kit 6.11.2 ist nicht mehr installiert.
 
@@ -280,7 +280,8 @@ Der Stepper der Lehrsprachen läuft ebenfalls. Die Aufnahmen sind gesichtet.
 **Druck in Firefox** (`dom-fix`): vom Nutzer geprüft und in Ordnung (Größe, Text, Zeilennummern, Bild).
 
 **Unverändert:** `qt-shim/build/wasm-drracket`, `web-shim/build/dom` und `dom-fix` (1656 Dateien, Prüfsummen vorher und nachher gleich). Racket-Installation des Macs nicht angefasst.
-**Offen:** SEB, Safari und Windows mit `dom-94`; Push der Branches `qt-backend-9.4` und `qt-wasm-9.4`, danach die Submodul-Zeiger. Bis dahin zeigt der Umbrella noch auf die 9.3-Stände. Windows und Linux bleiben auf 9.3 und `qt-backend`.
+**Offen:** SEB, Safari und Windows mit `dom-94`; Push der Branches `qt-backend-9.4` und `qt-wasm-9.4`; der Rückweg auf 9.3 ist beschrieben, aber nicht ausprobiert (kein Host-Racket 9.3).
+**Zu entscheiden:** Der gui-Zeiger auf `main` kann nicht einfach auf `qt-backend-9.4` rücken. Windows und Linux bleiben auf 9.3 und haben ihre `gui-lib` auf `third_party/gui` verknüpft, der nächste Pull gäbe ihnen `gui-lib` 1.81 auf Racket 9.3. Entweder ein eigener Umbrella-Branch für den Browser oder erst alle Rechner auf 9.4.
 Unter starker Fremdlast geht Eingabe verloren, die kurz nach dem Laden kommt, bevor das Hauptfenster aufgebaut ist; mit dem 9.3-Image genauso.
 
 ## Bewertung
@@ -304,4 +305,4 @@ Unter starker Fremdlast geht Eingabe verloren, die kurz nach dem Laden kommt, be
 - Neu: `web-shim/` (`CMakeLists.txt`, `src/`, `tools/`, `test/`). `web-shim/build/` ist gitignored.
 - `gen-proxies.py --trace` und CMake-Option `RQT_TRACE`, Standard aus. Ohne den Schalter ist die Ausgabe bis auf ein `#include <cstdio>` unverändert.
 - `serve-and-run.mjs`: `DEVTOOLS_PORT`, damit mehrere Läufe parallel gehen.
-- gui, draw und der Fork sind unverändert.
+- draw ist unverändert. Änderungen in gui (`qt-backend`, `qt-backend-9.4`) und im Fork (`qt-wasm`, `qt-wasm-9.4`): Phase 8 und 9.

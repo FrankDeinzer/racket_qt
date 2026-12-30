@@ -9592,10 +9592,11 @@ abweichender Signatur ab. Änderungen an JS/CSS brauchen kein Neu-Linken.
 **Bauen und testen** (Emscripten 4.0.7, kein Qt nötig):
 ```bash
 source ~/emsdk/emsdk_env.sh
-emcmake cmake -S web-shim -B web-shim/build/dom -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build web-shim/build/dom
+emcmake cmake -S web-shim -B web-shim/build/dom-94 -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build web-shim/build/dom-94   # Image: web-shim/build/image-94
 node --test web-shim/test/keys.test.mjs
-node web-shim/tools/drive.mjs web-shim/build/dom web-shim/test/phase4.mjs <ausgabe>    # ebenso phase1, phase2-canvas, phase2-editor, phase3, phase3-win
-node qt-shim/wasm/tools/serve.mjs web-shim/build/dom 8099                              # von Hand: http://localhost:8099/index.html?prog=keys-probe.rkt
+node web-shim/tools/drive.mjs web-shim/build/dom-94 web-shim/test/phase4.mjs <ausgabe>    # ebenso phase1, phase2-canvas, phase2-editor, phase3, phase3-win, print, drracket-tabs
+node web-shim/tools/drive.mjs web-shim/build/dom-94 web-shim/test/drracket-teach.mjs <ausgabe>    # Lehrpakete und plot, etwa 2 min, nur mit Images ab 9.4
+node qt-shim/wasm/tools/serve.mjs web-shim/build/dom-94 <port>                              # von Hand: http://localhost:8099/index.html?prog=keys-probe.rkt
 ```
 
 **Fallstricke**
@@ -9626,7 +9627,7 @@ node qt-shim/wasm/tools/serve.mjs web-shim/build/dom 8099                       
 
 ### Racket 9.4 (macOS, 2026-12-30)
 
-Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wasm-9.4`. `qt-backend` und `qt-wasm` bleiben auf 9.3, Windows und Linux arbeiten weiter damit. `third_party/draw` wird nicht gebraucht: das Image nimmt
+Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wasm-9.4`. `qt-backend` und `qt-wasm` bleiben auf 9.3, Windows und Linux arbeiten weiter damit. **Der gui-Zeiger auf `main` darf nicht auf `qt-backend-9.4` rücken, solange diese Rechner Racket 9.3 haben:** ihre `gui-lib` ist auf `third_party/gui` verknüpft, der nächste Pull gäbe ihnen `gui-lib` 1.81 auf Racket 9.3. `third_party/draw` wird nicht gebraucht: das Image nimmt
 `draw-lib` aus dem Release-Katalog plus `package-patches/draw-lib`. Einzelheiten zum Fork: `build-wasm.md`, letzter Abschnitt.
 
 **Ablauf ohne Netz-Klone** (Quelltag `v9.4` muss in `.work/racket` liegen):
@@ -9642,7 +9643,8 @@ Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wa
 
 | Stelle | Was zu tun ist |
 |---|---|
-| Zwischenstände des Forks | **Nicht nach Emscripten-Version getrennt.** Weder Build-Schlüssel (`build/cache.rkt`) noch Zustand der C-Bibliotheken (`wasm-deps/deps.sh`) enthalten sie. In `.work/racket` `racket/src/build` und `racket/src/build-*-em` sowie `.work/runtime-cache` entfernen, sonst werden alte Objekte weiterbenutzt |
+| Zwischenstände des Forks | **Nicht nach Emscripten-Version getrennt.** Weder Build-Schlüssel (`build/cache.rkt`) noch Zustand der C-Bibliotheken (`wasm-deps/deps.sh`) enthalten sie. In `.work/racket` `racket/src/build`, `racket/src/build-*-em` und `racket/src/pkgconfig-em` sowie `.work/runtime-cache` und `.work/app-payload-cache` entfernen, sonst werden alte Objekte weiterbenutzt |
+| zlib (`-sUSE_ZLIB=1`) | Port von Emscripten. Ein frisches emsdk lädt ihn beim ersten Gebrauch aus dem Netz: vorher freigeben lassen (Regel 9) |
 | `sdk-cache`, `pkg-catalog`, `consume-work`, Quellarchive in `.wasm-cache` | unabhängig, reiner `tpb32l`-Bytecode bzw. Quelltext |
 | Gepinnte Version | im Fork nirgends (auch nicht in `toolchain.rkt`/`config.rkt`), gilt das aktive emsdk. Nur Qt prüft exakt. Kommentare nennen 4.0.7: `qt-shim/wasm/CMakeLists.txt`, `README.md`, `web-shim/CMakeLists.txt` |
 | Umgehung für 4.0.7 | `wasm-deps/deps/glib.sh`: `ppoll()` deklariert, aber nicht vorhanden |
