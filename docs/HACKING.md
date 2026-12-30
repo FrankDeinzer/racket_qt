@@ -9633,7 +9633,7 @@ Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wa
 1. `upstream.lock` auf Tag und Katalog setzen, `raco make build/main.rkt` (sonst stört Bytecode des alten Host-Racket). `main.rkt sync` nicht benutzen, es kontaktiert GitHub.
 2. In `.work/racket`: `git checkout --detach v9.4`, `reset --hard`, `clean -ffdx`. Vorher `racket/src/build-*-em`, `pkgconfig-em` und `.wasm-cache` sichern und danach zurückkopieren, sonst werden alle C-Bibliotheken neu geladen und gebaut.
 3. pb-Bootdateien lokal erzeugen: in `racket/src/ChezScheme` `racket ../rktboot/main.rkt --machine pb` (2:15 min, auf dem unveränderten Baum). Ersetzt den Klon von `racket/pb`.
-4. `racket build/main.rkt apply`, Host-Chez bauen, `--scheme` immer angeben. Dann weiter wie in `qt-shim/wasm/README.md`. Dauer hier: Host-Chez und Laufzeit etwa 30 min, Paketsatz 6–9 min, Qt- und DOM-Link zusammen 2 min.
+4. `racket build/main.rkt apply`, Host-Chez bauen, `--scheme` immer angeben. Dann weiter wie in `qt-shim/wasm/README.md`. Dauer hier: Host-Chez und Laufzeit 18 min, Paketsatz 6–9 min, Qt- und DOM-Link zusammen 2 min.
 
 **Zurück auf 9.3:** `.work/racket-9.3` ist eine vollständige Kopie. Zum Bauen die Verzeichnisse tauschen (die `.pc`-Dateien enthalten absolute Pfade) und die 9.3-Branches auschecken. Ein Host-Racket 9.3 fehlt auf diesem Mac.
 **`web-shim/build/dom` und `dom-fix` nicht neu bauen**, sie verbänden sonst das 9.3-Image mit der 9.4-Laufzeit. Chez meldet in beiden Versionen dieselbe Nummer, der Fehler fiele nicht sofort auf.
