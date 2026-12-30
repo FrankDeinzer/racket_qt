@@ -11,7 +11,8 @@ export async function run(t) {
     await fn();
     await t.until(() => notes().length >= n + want.length, 2500);
     await t.sleep(150);
-    const got = notes().slice(n).filter((x) => !(x === '(demand)' && !want.includes('(demand)')));
+    // wx/qt also refreshes the menus from a timer, so extra demand notes may come at any time
+    const got = notes().slice(n).filter((x, i, all) => x !== '(demand)' || (want.includes(x) && all.indexOf(x) === i));
     t.check(name, JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got) === JSON.stringify(want) ? '' : [got, want]);
   };
   const key = (k, mods = 0, text) => t.key(k, k.length === 1 ? 'Key' + k.toUpperCase() : k, { Escape: 27, Enter: 13, Tab: 9, ArrowDown: 40, ArrowUp: 38, ArrowRight: 39, ArrowLeft: 37 }[k] ?? k.toUpperCase().charCodeAt(0), mods, text ?? (k === 'Enter' ? '\r' : undefined));

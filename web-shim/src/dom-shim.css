@@ -9,11 +9,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 .shim-window { background: #f3f4f6; outline: 1px solid #9aa1ac; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
 .shim-content, .shim-panel, .shim-tabpanel, .shim-tabcontent { overflow: hidden; }
 .shim-border { border: 1px solid #8a919c; }
-.shim-title { position: absolute; left: 0; right: 0; top: 0; height: 26px; line-height: 26px; padding: 0 34px 0 10px; box-sizing: border-box;
+.shim-title { position: absolute; left: 0; right: 0; top: 0; height: 26px; line-height: 26px; padding: 0 60px 0 10px; box-sizing: border-box;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: #dfe2e7; color: #5c636e; cursor: default; touch-action: none; }
 .shim-active > .shim-title { background: #c9d6ea; color: #1b1d21; }
 .shim-frameless > .shim-title, .shim-frameless > .shim-grip { display: none; }
 .shim-close { position: absolute; right: 3px; top: 3px; width: 24px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; font: 16px/18px "DejaVu Sans"; }
+.shim-max { position: absolute; right: 29px; top: 3px; width: 24px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; font: 13px/18px "DejaVu Sans"; }
+.shim-max:hover { background: rgb(0 0 0 / .1); }
+.shim-maximized > .shim-grip, .shim-full > .shim-title { display: none; } .shim-files .shim-max { display: none; }
 .shim-close:hover { background: #c33; color: #fff; }
 
 .shim-grip { position: absolute; touch-action: none; z-index: 1; }
@@ -112,3 +115,8 @@ button.shim-button:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -
 .shim-group::before { content: ""; position: absolute; inset: 0; border: 1px solid #b9bfc9; border-radius: 4px; pointer-events: none; }
 .shim-group:has(> .shim-group-title:not([hidden]))::before { top: 8px; }
 .shim-group-title { position: absolute; left: 8px; top: 0; padding: 0 4px; line-height: 16px; white-space: pre; background: #f3f4f6; }
+
+button.shim-button.shim-with-icon { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 3px 8px; }
+.shim-label > canvas, .shim-button > canvas { flex: none; }
+.shim-file-name { position: absolute; box-sizing: border-box; height: 24px; padding: 0 6px; border: 1px solid #9aa1ac; font: inherit; user-select: text; -webkit-user-select: text; }
+.shim-files button.shim-button { min-width: 0; padding: 0; }

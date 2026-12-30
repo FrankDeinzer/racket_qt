@@ -9,6 +9,7 @@
 // dom-shim.js calls back through these; `fn` is a trampoline of the generated proxy layer, which only enqueues (Regel 2).
 extern "C" {
 EMSCRIPTEN_KEEPALIVE void dom_call_0(void (*fn)(void*), void* ud) { fn(ud); }
+EMSCRIPTEN_KEEPALIVE void dom_call_s(void (*fn)(void*, const char*), void* ud, const char* s) { fn(ud, s); }
 EMSCRIPTEN_KEEPALIVE void dom_call_1(void (*fn)(void*, int), void* ud, int a) { fn(ud, a); }
 EMSCRIPTEN_KEEPALIVE void dom_call_2(void (*fn)(void*, int, int), void* ud, int a, int b) { fn(ud, a, b); }
 EMSCRIPTEN_KEEPALIVE void dom_call_3(void (*fn)(void*, int, int, int), void* ud, int a, int b, int c) { fn(ud, a, b, c); }
@@ -24,6 +25,8 @@ extern "C" {
 const char* shim_version(void) { return "domshim 0.0.1"; }
 
 void shim_app_init(void) {}
+// The page has no "quit" of its own; closing the tab ends everything.
+void shim_app_set_quit_cb(quit_cb_t, void*) {}
 
 // ---- environment ----------------------------------------------------------------------------------------------------------
 // One font for both sides: Racket measures with Cairo/Pango (DejaVu Sans is the only font in the image), the browser draws the
@@ -70,6 +73,30 @@ int shim_window_set_activate_cb(void* win, shim_focus_cb_t cb, void* ud)
     return 1;
 }
 
+void shim_window_maximize(void* win, int on) { EM_ASM({ DomShim.maximize($0, $1); }, win, on); }
+int shim_window_is_maximized(void* win) { return EM_ASM_INT({ return DomShim.isMaximized($0); }, win); }
+void shim_window_fullscreen(void* win, int on) { EM_ASM({ DomShim.fullscreen($0, $1); }, win, on); }
+int shim_window_is_fullscreen(void* win) { return EM_ASM_INT({ return DomShim.isFullscreen($0); }, win); }
+// There is no task bar to bring a minimized window back from, so these stay without effect.
+void shim_window_iconize(void*, int) {}
+int shim_window_is_iconized(void*) { return 0; }
+int shim_window_set_icon(void*, const uint8_t*, int, int, int) { return 1; }
+void shim_display_set_changed_cb(shim_display_cb_t cb, void* ud) { EM_ASM({ DomShim.onDisplayChange($0, $1); }, cb, ud); }
+int shim_screen_available_geometry(int, int*) { return 0; }   // same as the full geometry
+
+// ---- file dialog (dom-files.js); mode 0 open, 1 save, 2 directory, 3 several files ------------------------------------------
+void shim_file_dialog_create_ex(void* parent_widget, int mode, const char* caption, const char* directory, const char* filename, const char* extension,
+                                const char* filter, shim_file_dialog_cb_t cb, void* ud)
+{
+    EM_ASM({ DomShim.fileDialog($0, $1, UTF8ToString($2), UTF8ToString($3), UTF8ToString($4), UTF8ToString($5), UTF8ToString($6), $7, $8); },
+           parent_widget, mode, caption, directory, filename, extension, filter, cb, ud);
+}
+void shim_file_dialog_create(void* parent_widget, int save, const char* caption, const char* directory, const char* filename, const char* extension,
+                             const char* filter, shim_file_dialog_cb_t cb, void* ud)
+{
+    shim_file_dialog_create_ex(parent_widget, save, caption, directory, filename, extension, filter, cb, ud);
+}
+
 // ---- any widget -----------------------------------------------------------------------------------------------------------
 void shim_widget_set_geometry(void* widget, int x, int y, int w, int h) { EM_ASM({ DomShim.geometry($0, $1, $2, $3, $4); }, widget, x, y, w, h); }
 void shim_widget_get_size_hint(void* widget, int* out_w, int* out_h)
@@ -98,6 +125,11 @@ void* shim_button_create(void* parent_widget, const char* label, shim_callback_t
 }
 void shim_button_destroy(void* btn_ptr) { EM_ASM({ DomShim.remove($0); }, btn_ptr); }
 void shim_button_set_label(void* btn_ptr, const char* label) { EM_ASM({ DomShim.buttonLabel($0, UTF8ToString($1)); }, btn_ptr, label); }
+int shim_button_set_icon(void* btn_ptr, const uint8_t* src, int w, int h, int right)
+{
+    EM_ASM({ DomShim.buttonIcon($0, HEAPU8, $1, $2, $3, $4); }, btn_ptr, src, w, h, right);
+    return 1;
+}
 void* shim_label_create(void* parent_widget, const char* text)
 {
     return HANDLE(EM_ASM_INT({ return DomShim.labelCreate($0, UTF8ToString($1)); }, parent_widget, text));
@@ -187,6 +219,10 @@ int shim_scrollbar_get_value(void* sb_ptr) { return EM_ASM_INT({ return DomShim.
 
 // ---- mouse ----------------------------------------------------------------------------------------------------------------
 void* shim_cursor_create_standard(const char* name) { return HANDLE(EM_ASM_INT({ return DomShim.cursorCreate(UTF8ToString($0)); }, name)); }
+void* shim_cursor_create_from_argb(const uint8_t* src, int w, int h, int hot_x, int hot_y)
+{
+    return HANDLE(EM_ASM_INT({ return DomShim.cursorPicture(HEAPU8, $0, $1, $2, $3, $4); }, src, w, h, hot_x, hot_y));
+}
 void shim_widget_set_cursor(void* widget, void* cursor) { EM_ASM({ DomShim.cursorSet($0, $1); }, widget, cursor); }
 void shim_widget_unset_cursor(void* widget) { EM_ASM({ DomShim.cursorSet($0, -1); }, widget); }
 void shim_get_mouse_state(int* out_x, int* out_y, int* out_flags)
@@ -206,6 +242,7 @@ const char* shim_clipboard_get_text(int mode)
     out = static_cast<char*>(EM_ASM_PTR({ return stringToNewUTF8(DomShim.clipboardRead()); }));
     return out;
 }
+int shim_clipboard_supports_selection(void) { return 0; }
 int shim_clipboard_has_text(int mode) { return mode ? 0 : EM_ASM_INT({ return DomShim.clipboardRead() ? 1 : 0; }); }
 void shim_wasm_set_selection(const char* utf8) { EM_ASM({ DomShim.setSelection(UTF8ToString($0)); }, utf8 ? utf8 : ""); }
 
@@ -310,8 +347,25 @@ void shim_group_panel_get_content_margins(void* w, int* left, int* top, int* rig
     *top = EM_ASM_INT({ return DomShim.groupTop($0); }, w);
 }
 
+void shim_widget_reparent(void* widget, void* new_parent, int visible) { EM_ASM({ DomShim.reparent($0, $1, $2); }, widget, new_parent, visible); }
+// The page around the shim decides what to do with a link (exam-host.html shows the documentation), as in shim.cpp.
+void shim_wasm_open_url(const char* url)
+{
+    EM_ASM({
+        var u = UTF8ToString($0);
+        if (window.parent && window.parent !== window) window.parent.postMessage({ rqtOpenUrl: u }, '*');
+        else window.open(u, '_blank');
+    }, url);
+}
+
 // ---- appearance of controls -----------------------------------------------------------------------------------------------
 int shim_label_set_standard_icon(void* label_ptr, int kind) { EM_ASM({ DomShim.labelIcon($0, $1); }, label_ptr, kind); return 1; }
+int shim_label_set_pixmap(void* label_ptr, const uint8_t* src, int w, int h) { EM_ASM({ DomShim.labelPicture($0, HEAPU8, $1, $2, $3); }, label_ptr, src, w, h); return 1; }
+int shim_label_set_color(void* label_ptr, int use, int r, int g, int b, int a)
+{
+    EM_ASM({ DomShim.labelColor($0, $1 ? 'rgb(' + $2 + ' ' + $3 + ' ' + $4 + ' / ' + $5 / 255 + ')' : ''); }, label_ptr, use, r, g, b, a);
+    return 1;
+}
 int shim_widget_set_font(void* widget_ptr, const char* face, double size, int size_in_pixels, int bold, int italic, int underline)
 {
     EM_ASM({ DomShim.font($0, $1 ? UTF8ToString($1) : "", $2, $3, $4, $5, $6); }, widget_ptr, face, size, size_in_pixels, bold, italic, underline);

@@ -48,6 +48,19 @@ export async function run(t) {
     await t.clickAt(...await at(1, '.shim-tab-close')); await t.sleep(1200);
     t.check('empty tab closed without a question', !(await tabs()) && (await windows()).length === 1, (await windows()).map((w) => w.title));
   }
+  // Save As, then the title shows the name; the file is really there
+  const item = async (menu, re) => { await t.click('.shim-menubar-item', menu); await t.sleep(400); await t.clickAt(...await t.js(`(() => { const e = [...document.querySelectorAll('.shim-menu-item')].find((e) => ${re}.test(e.textContent)).getBoundingClientRect(); return [e.x + 40, e.y + 9]; })()`)); };
+  await item('File', /^Save Definitions As/);
+  t.check('file dialog', !!(await t.until(() => t.js(`!!document.querySelector('.shim-file-name')`), 4000)));
+  await t.js(`document.querySelector('.shim-file-name').select()`); await t.send('Input.insertText', { text: '/tmp/prog.rkt' }); await key('Enter');
+  t.check('saved, title changed', !!(await t.until(async () => (await windows()).some((w) => /^prog\.rkt/.test(w.title)), 5000)), (await windows()).map((w) => w.title));
+  t.check('contents on disk', /\(f 6\)/.test(await t.js(`Module.FS.readFile('/tmp/prog.rkt', { encoding: 'utf8' })`)));
+  await t.sleep(300); await type(' '); await t.sleep(300);                // the editor has the focus again; now it is modified
+  await item('Edit', /^Preferences/);
+  t.check('preferences open', !!(await t.until(async () => (await windows()).some((w) => w.title === 'Preferences'), 8000)));
+  await t.click('.shim-button', 'OK'); await t.sleep(700);
+  t.check('preferences closed', (await windows()).length === 1);
+
   await t.click('.shim-close'); await t.sleep(1200);                      // unsaved changes: DrRacket asks
   await t.shot('question');
   t.check('closing asks about unsaved changes', (await windows()).length === 2, (await windows()).map((w) => w.title));

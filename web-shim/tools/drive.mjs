@@ -1,6 +1,6 @@
 // Drives one Racket program on the DOM shim in headless Chrome with real browser input (DevTools protocol, Node built-ins only).
 // usage: node drive.mjs <build-dir> <test.mjs> <out-dir>     (several runs in parallel are fine, ports are chosen freely)
-// The test module exports `prog` (file name), `run(t)` and optionally `platform` (navigator.platform); t.check() records results, exit code 1 if one failed.
+// The test module exports `prog` (file name), `run(t)` and optionally `platform` (navigator.platform) and `query` (more URL parameters, e.g. '&max'); t.check() records results, exit code 1 if one failed.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ const [DIR, TEST, OUT] = process.argv.slice(2).map((p) => resolve(p));
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.ttf': 'font/ttf' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const { prog, run, platform } = await import(pathToFileURL(TEST));
+const { prog, run, platform, query = '' } = await import(pathToFileURL(TEST));
 
 mkdirSync(OUT, { recursive: true });
 const profile = join(OUT, 'profile');
@@ -91,7 +91,7 @@ try {
   await send('Runtime.enable'); await send('Page.enable');
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });   // headless pages are unfocused until the first click
   if (platform) await send('Emulation.setUserAgentOverride', { userAgent: await js('navigator.userAgent'), platform });
-  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?debug&prog=${prog}` });
+  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?debug&prog=${prog}${query}` });
   await run(t);
   const exc = consoleLines.filter((l) => /^EXC |START-FAILED|context\.\.\.:/.test(l));
   t.check('no exceptions', exc.length === 0, exc.slice(0, 3));
