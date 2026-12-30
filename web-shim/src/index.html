@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Racket (DOM shim)</title>
-<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #d8dbe0; }</style>
+<link rel="stylesheet" href="dom-shim.css">
 </head>
 <body>
+<div id="desktop"></div>
+<script src="dom-shim.js"></script>
 <script>
 // ?prog=<file> chooses the Racket program (served from prog/), written to /app/main.rkt before Racket starts.
 var prog = new URLSearchParams(location.search).get('prog') || 'hello-gui.rkt';
@@ -15,11 +17,13 @@ var Module = {
   preRun: [() => {
     Module.addRunDependency('prog');
     if (!/^[\w-]+\.rkt$/.test(prog)) throw new Error('bad program name: ' + prog);
-    fetch('prog/' + prog).then((r) => { if (!r.ok) throw new Error(prog + ': HTTP ' + r.status); return r.text(); }).then((t) => {
+    const program = fetch('prog/' + prog).then((r) => { if (!r.ok) throw new Error(prog + ': HTTP ' + r.status); return r.text(); });
+    Promise.all([program, DomShim.start(document.getElementById('desktop'))]).then(([text]) => {
       Module.FS_createPath('/', 'app', true, true);
-      Module.FS.writeFile('/app/main.rkt', t);
+      Module.FS.writeFile('/app/main.rkt', text);
+      DomShim.attach(Module);
       Module.removeRunDependency('prog');
-    }).catch((e) => console.error('PROGRAM-LOAD-FAILED ' + e.message));
+    }).catch((e) => console.error('START-FAILED ' + e.message));
   }],
 };
 </script>

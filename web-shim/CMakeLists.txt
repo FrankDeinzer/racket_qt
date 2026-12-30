@@ -85,4 +85,6 @@ file(GLOB PROGS CONFIGURE_DEPENDS "${TOP}/qt-shim/wasm/test/*.rkt" "${CMAKE_CURR
 add_custom_target(page ALL
   COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/prog"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PROGS} "${CMAKE_CURRENT_BINARY_DIR}/prog"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_LIST_DIR}/src/index.html" "${CMAKE_CURRENT_BINARY_DIR}/index.html")
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${CMAKE_CURRENT_LIST_DIR}/src/index.html" "${CMAKE_CURRENT_LIST_DIR}/src/dom-shim.js" "${CMAKE_CURRENT_LIST_DIR}/src/dom-shim.css"
+          "${IMAGE_TREE}/share/fonts/DejaVuSans.ttf" "${CMAKE_CURRENT_BINARY_DIR}")

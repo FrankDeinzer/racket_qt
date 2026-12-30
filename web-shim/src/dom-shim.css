@@ -1,0 +1,33 @@
+/* The font must be the one Racket measures with (shim_control_font_*: DejaVu Sans, 13px). */
+@font-face { font-family: "DejaVu Sans"; src: url("DejaVuSans.ttf"); }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+#desktop { position: fixed; inset: 0; overflow: hidden; background: #d8dbe0; color: #1b1d21; font: 13px/1.2 "DejaVu Sans"; user-select: none; -webkit-user-select: none; }
+#desktop [hidden] { display: none !important; }
+
+.shim-w { position: absolute; box-sizing: border-box; margin: 0; }
+.shim-measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+.shim-window { background: #f3f4f6; outline: 1px solid #9aa1ac; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+.shim-content, .shim-panel { overflow: hidden; }
+.shim-border { border: 1px solid #8a919c; }
+.shim-title { position: absolute; left: 0; right: 0; top: 0; height: 26px; line-height: 26px; padding: 0 34px 0 10px; box-sizing: border-box;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: #dfe2e7; color: #5c636e; cursor: default; touch-action: none; }
+.shim-active > .shim-title { background: #c9d6ea; color: #1b1d21; }
+.shim-frameless > .shim-title, .shim-frameless > .shim-grip { display: none; }
+.shim-close { position: absolute; right: 3px; top: 3px; width: 24px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; font: 16px/18px "DejaVu Sans"; }
+.shim-close:hover { background: #c33; color: #fff; }
+
+.shim-grip { position: absolute; touch-action: none; z-index: 1; }
+.shim-grip-n, .shim-grip-s { left: 6px; right: 6px; height: 5px; cursor: ns-resize; }
+.shim-grip-e, .shim-grip-w { top: 6px; bottom: 6px; width: 5px; cursor: ew-resize; }
+.shim-grip-ne, .shim-grip-nw, .shim-grip-se, .shim-grip-sw { width: 10px; height: 10px; }
+.shim-grip-n, .shim-grip-ne, .shim-grip-nw { top: -4px; }  .shim-grip-s, .shim-grip-se, .shim-grip-sw { bottom: -4px; }
+.shim-grip-e, .shim-grip-ne, .shim-grip-se { right: -4px; }  .shim-grip-w, .shim-grip-nw, .shim-grip-sw { left: -4px; }
+.shim-grip-ne, .shim-grip-sw { cursor: nesw-resize; }  .shim-grip-nw, .shim-grip-se { cursor: nwse-resize; }
+
+.shim-label { white-space: pre; line-height: 16px; display: flex; align-items: center; }
+button.shim-button { min-width: 64px; padding: 4px 12px; border: 1px solid #9aa1ac; border-radius: 4px; background: #fff; color: inherit;
+  font: inherit; line-height: 16px; white-space: pre; overflow: hidden; }
+button.shim-button:hover { background: #eef3fb; }
+button.shim-button:active { background: #d5e2f6; }
+button.shim-button:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -2px; }
+[aria-disabled="true"].shim-w:not(.shim-window) { opacity: .5; }
