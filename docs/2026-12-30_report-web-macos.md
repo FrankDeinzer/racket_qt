@@ -297,7 +297,7 @@ Unter starker Fremdlast geht Eingabe verloren, die kurz nach dem Laden kommt, be
 | Aufruf der Seite bis DrRacket geladen (5 Läufe, Median und Spanne) | 8,3 s (8,3–8,4) | 8,7 s (8,7–13,2) |
 | Speicher des Seitenprozesses, Spitze | 1056 MB | 1095 MB |
 | `drracket` / `-tools` / `-more` / `-teach` | 14 / 10 / 13 / 13 (ohne `plot`) | 14 / 10 / 13 / 14 |
-| `drracket-packages`: jedes Paket der Liste läuft bzw. fehlt | 46 von 46 | 46 von 46 |
+| `drracket-packages`: 40 der 41 Pakete der Liste laufen bzw. fehlen wie eingestellt (ohne `r6rs-lib`) | alle | alle |
 
 Startzeit ab Seitenaufruf und Speicher nur des Seitenprozesses, nicht mit den Zahlen in Phase 9 vergleichbar (dort Zeit ab Racket-Start und alle Chrome-Prozesse).
 
