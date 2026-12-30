@@ -337,6 +337,16 @@ Prüfungsseite `exam-host.html` (`qt-shim/wasm/test/exam-host.mjs`, neu, 2 von 2
 
 **Builds:** `web-shim/build/dom-94-em5-pruefung`, `web-shim/build/dom-94-em5-lehre`, `qt-shim/build/wasm-94-qt612`. Der Stand 4.0.7 bleibt vollständig erhalten (HACKING §87, „Emscripten 5.0.5“).
 
+## Nachtrag — Downloadgröße und Pakete nachladen
+
+**Downloadgröße** (gemessen mit den 9.3-Images, nicht mit den neuen Profilen): Web-Version 202 MB, mit gzip 96 MB; Qt-Version 214 MB, mit gzip 100 MB.
+Der Testserver `serve.mjs` komprimiert nicht und sendet `no-store`, jedes Neuladen überträgt also alles. Ein Server für den Einsatz sollte komprimieren und zwischenspeichern lassen (nicht umgesetzt).
+
+**Pakete zur Laufzeit nachladen** (in DrRacket mit einem Testpaket geprüft):
+- Aus dem Netz geht es nicht („host not found“), der Browser gibt Racket keine Netzverbindung.
+- Aus einer ZIP-Datei geht es: Datei ins Fenster ziehen (landet in `/dropped`), dann `pkg-install-command` mit `#:scope 'user #:deps 'force #:no-setup #t`.
+- Ohne Bytecode im Paket ist es langsam (`2htdp/image` 24 s, fest eingebaut 1,0 s), und nach dem Neuladen der Seite ist es weg. Deshalb die Paketliste.
+
 ## Bewertung
 
 - **Der Ansatz trägt**, jetzt am echten DrRacket belegt und ohne Eingriff in Racket.
@@ -349,7 +359,7 @@ Prüfungsseite `exam-host.html` (`qt-shim/wasm/test/exam-host.mjs`, neu, 2 von 2
   als gedrückt. Mit Qt-WASM gegengeprüft: gleiches Verhalten. Der Shim liefert beim Loslassen nur die auslösende Taste; der Fix gehört in Racket.
 - **Qt 6.11.2 WASM ist auf diesem Mac nicht mehr installiert**, vorhanden ist 6.11.3. Es verlangt ebenfalls Emscripten 4.0.7; `qt-shim/wasm` baut und läuft damit
   (`hello-gui`, `canvas-editor`, `kitchen-sink` alle `CHK` OK, DrRacket startet). Die Prüfungsversion in `qt-shim/build/wasm-drracket/` ist unverändert der Stand vom 16.10.
-  Die Pfade in `qt-shim/wasm/README.md` und HACKING §85 nennen noch 6.11.2.
+  HACKING §85 beschreibt den damaligen Stand mit 6.11.2. Aktuell ist Qt 6.12.1 mit Emscripten 5.0.5 (Phase 11).
 
 - **Racket auf diesem Mac ist jetzt 9.4** (`/Applications/Racket v9.4`), 9.3 ist weg. `racket/gui` kommt dort aus der mitgelieferten `gui-lib`, die Verknüpfung auf `third_party/gui` gibt es nicht mehr:
   `PLT_QT=1` auf dem Desktop greift hier erst nach neuer Verknüpfung (Nutzer, Regel 9). Der WASM-Build ist nicht betroffen.
@@ -358,4 +368,5 @@ Prüfungsseite `exam-host.html` (`qt-shim/wasm/test/exam-host.mjs`, neu, 2 von 2
 - Neu: `web-shim/` (`CMakeLists.txt`, `src/`, `tools/`, `test/`). `web-shim/build/` ist gitignored.
 - `gen-proxies.py --trace` und CMake-Option `RQT_TRACE`, Standard aus. Ohne den Schalter ist die Ausgabe bis auf ein `#include <cstdio>` unverändert.
 - `serve-and-run.mjs`: `DEVTOOLS_PORT`, damit mehrere Läufe parallel gehen.
-- draw ist unverändert. Änderungen in gui (`qt-backend`, `qt-backend-9.4`) und im Fork (`qt-wasm`, `qt-wasm-9.4`): Phase 8 und 9.
+- draw ist unverändert. Änderungen in gui (`qt-backend`, `qt-backend-9.4`) und im Fork (`qt-wasm`, `qt-wasm-9.4`): Phase 8, 9 und 11.
+- Paketliste `web-shim/packages.rktd` und `web-shim/tools/make-image.rkt`: Phase 10.

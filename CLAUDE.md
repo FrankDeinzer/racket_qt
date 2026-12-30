@@ -56,11 +56,11 @@ Aufgabe:
 
 | | |
 |---|---|
-| Racket | v9.3 [cs], arm64 (Homebrew) — seit 2026-08-19 automatisch von v9.2 aktualisiert (Cask hält keine ältere Version vor, s. `docs/HACKING.md` §23.2) |
+| Racket | **seit Ende 2026 v9.4** (`/Applications/Racket v9.4`), ohne Verknüpfung auf den Fork; davor v9.3 [cs], arm64 (Homebrew) — seit 2026-08-19 automatisch von v9.2 aktualisiert (Cask hält keine ältere Version vor, s. `docs/HACKING.md` §23.2) |
 | Qt | 6.11.0, `~/Qt/6.11.0/macos` |
 | CMake | Ninja, Generator "Ninja" |
 | Preset | `macos-arm64` → `qt-shim/build/macos-arm64` |
-| gui-lib/draw-lib | seit 2026-09-13 als Installation-scope-Link aktiv (`raco pkg update --link`, kein `sudo` nötig — `/Applications/Racket v9.3/share/pkgs/` ist user-owned), kein `-S` mehr nötig — Angleich an Windows/Linux abgeschlossen (§29.1) |
+| gui-lib/draw-lib | **mit Racket 9.4 nicht verknüpft** (Desktop-`PLT_QT` hier nicht nutzbar); unter 9.3 seit 2026-09-13 als Installation-scope-Link aktiv (`raco pkg update --link`, kein `sudo` nötig — `/Applications/Racket v9.3/share/pkgs/` ist user-owned), kein `-S` mehr nötig — Angleich an Windows/Linux abgeschlossen (§29.1) |
 
 ### Linux x64
 
@@ -610,7 +610,7 @@ nummerierte §-Abschnitte (unten referenziert — dort nachschlagen für Details
   (~210 MB), überspringbar mit `git submodule update --init third_party/gui third_party/draw`.
 
 - **DOM-Shim (Browser ohne Qt), 2026-12-30, macOS** (`docs/2026-12-30_report-web-macos.md`, `docs/HACKING.md` §87): `web-shim/` ersetzt die `shim_*`-Funktionen durch DOM (alle 210 definiert, OpenGL bewusst ohne Wirkung), `wx/qt` unverändert.
-  Das echte DrRacket läuft damit in Chrome (auch Debugger, Drucken, Package Manager); Firefox laut Nutzer gut. Offen: Safari, SEB, Windows; Entscheidung über `wx/web`; behoben, aber noch nicht in der Prüfungsversion: Druck auf 24 % (`wx/qt/printer-dc.rkt`, betrifft auch den Desktop-Code) und DrRackets „Internal Error“ beim Öffnen einer zweiten Datei (`package-patches/drracket-core-lib`), §87. Voller Image-Neubau braucht Racket 9.3 auf dem Host und das Qt-WASM-Kit 6.11.2 (beide auf dem Mac nicht mehr da).
+  Das echte DrRacket läuft damit in Chrome (auch Debugger, Drucken, Package Manager); Firefox laut Nutzer gut. Offen: Safari, SEB, Windows; Entscheidung über `wx/web`; behoben, aber noch nicht in der Prüfungsversion: Druck auf 24 % (`wx/qt/printer-dc.rkt`, betrifft auch den Desktop-Code) und DrRackets „Internal Error“ beim Öffnen einer zweiten Datei (`package-patches/drracket-core-lib`), §87. Ein Neubau des 9.3-Stands bräuchte Racket 9.3 auf dem Host (auf dem Mac nicht mehr da).
   **Seit 2026-12-30 baut die Browser-Version mit Racket 9.4** (Branches gui `qt-backend-9.4`, Fork `qt-wasm-9.4`, noch nicht gepusht; Emscripten 5.0.5 in `~/emsdk-5.0.5`, Qt-WASM 6.12.1; Builds `web-shim/build/dom-94-em5-{pruefung,lehre}`, `qt-shim/build/wasm-94-qt612`). **Paketauswahl für beide Versionen: `web-shim/packages.rktd`**, Profile `pruefung` (Inhalt vorläufig) und `lehre`, danach `racket web-shim/tools/make-image.rkt <profil>` und Build (§87 „Paketliste“). Windows/Linux bleiben auf 9.3 und `qt-backend`: **gui-Zeiger auf `main` nicht auf `qt-backend-9.4` setzen**, solange das so ist.
   `web-shim/build/dom`, `dom-fix` (9.3) und alle `dom-94*`/`wasm-94` ohne `em5`/`qt612` (Emscripten 4.0.7) nicht neu bauen. Vor einem Wechsel der Emscripten-Version Caches verwerfen (§87). Die Prüfungsversion stürzt bei JPEG-Dateien ab (in 9.4 behoben).
   Prüfungen laufen weiter mit Qt-WASM. Windows/Linux: kein Shim-Rebuild nötig. **Dieser Mac hat seit Ende 2026 Racket 9.4 ohne Verknüpfung auf den Fork** (Desktop-`PLT_QT` dort nicht nutzbar, bis neu verknüpft).

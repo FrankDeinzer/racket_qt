@@ -1,4 +1,4 @@
-# qt-shim/wasm — Qt-WASM und Racket CS 9.3 in einem Modul
+# qt-shim/wasm — Qt-WASM und Racket CS in einem Modul
 
 Status: **echtes DrRacket läuft im Browser** (HACKING §85.14: `app/app.rkt` mit `drracket-core`, `test/drracket-main.rkt`, Run → `3`). Davor **S4d erreicht**: ein echtes `racket/gui`-Programm (`frame%`, `message%`, `button%`) läuft auf dem Qt-Backend im Browser,
 echte Mausklicks erreichen den Racket-Callback und `set-label` schreibt zurück (`test/hello-gui.rkt`). `racket/gui/base` lädt in 0,6 s
