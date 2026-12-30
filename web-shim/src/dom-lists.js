@@ -1,4 +1,4 @@
-// Native controls for dom-shim.js, part 2: check box, radio box, choice, slider, list box, group box (contract of shim.cpp's Qt widgets).
+// Native controls for dom-shim.js, part 2: check box, radio box, choice, slider, group box (contract of shim.cpp's Qt widgets).
 // Same rules as dom-controls.js: only user input fires callbacks, and it changes the state first.
 // @ts-check
 'use strict';
@@ -141,69 +141,6 @@ const DomLists = (ctx) => {
     for (const [k, x] of [['valuemin', s.lo], ['valuemax', s.hi], ['valuenow', s.value]]) w.el.setAttribute('aria-' + k, String(x));
   }
 
-  // ---- list box, one column. mode: 0 one row, 1 every click toggles a row, 2 click selects, Ctrl/Cmd toggles, Shift extends ----
-  const ROW = 18, MIN_ROWS = 6, HINT_W = 180;                              // as RacketListWidget::sizeHint; ROW must match dom-shim.css
-  function listCreate(parent, mode, fn, ud) {
-    const w = make('listbox', 'div', parent, 'listbox');
-    w.el.tabIndex = 0;
-    w.el.setAttribute('aria-multiselectable', String(mode !== 0));
-    w.hint = [HINT_W, MIN_ROWS * ROW + 2];
-    /** cur: row for the keyboard; from: other end of a Shift selection; want: row to show once the list has a size */
-    w.list = { mode, items: [], sel: new Set(), cur: -1, from: -1, want: -1 };
-    w.cb.change = { fn, ud };
-    const l = w.list;
-    new ResizeObserver(() => { if (l.want >= 0 && w.el.clientHeight) { const i = l.want; l.want = -1; reveal(w, i); } }).observe(w.el);
-    // The desktop suppresses the default of mousedown, which would also stop the scroll bar in some browsers.
-    w.el.addEventListener('mousedown', (e) => { if (e.target === w.el && e.offsetX >= w.el.clientWidth) e.stopPropagation(); });
-    w.el.addEventListener('pointerdown', (e) => {
-      ctx.focus(w.id);
-      const i = rowAt(w, e);
-      if (e.button === 0 && i >= 0) userRow(w, i, e.shiftKey, e.ctrlKey || e.metaKey, true);
-    });
-    w.el.addEventListener('dblclick', (e) => { if (rowAt(w, e) >= 0) emit(w, 'activate'); });
-    w.el.addEventListener('keydown', (e) => {
-      const n = l.items.length, page = Math.max(1, visibleRows(w) - 1);
-      if (!n || !plain(e)) return;
-      const to = { ArrowDown: l.cur + 1, ArrowUp: l.cur - 1, Home: 0, End: n - 1, PageDown: l.cur + page, PageUp: l.cur - page }[e.key];
-      if (to !== undefined) userRow(w, clamp(to, 0, n - 1), e.shiftKey, false, false);
-      else if (e.key === ' ' && l.cur >= 0) userRow(w, l.cur, false, l.mode === 2, true);
-      else if (e.key.length === 1 && e.key !== ' ') { const i = startingWith(l.items, e.key, l.cur); if (i >= 0) userRow(w, i, false, false, false); }
-      else return;
-      e.preventDefault();
-    });
-    return w.id;
-  }
-  const rowAt = (w, e) => { const r = /** @type {Element} */ (e.target).closest('.shim-row-item'); return r ? [...w.el.children].indexOf(r) : -1; };
-  const rowHeight = (w) => w.el.firstElementChild?.offsetHeight || ROW;
-  const visibleRows = (w) => Math.floor(w.el.clientHeight / rowHeight(w));
-  function reveal(w, i) {
-    if (!w.el.clientHeight) { w.list.want = i; return; }
-    const h = rowHeight(w), top = i * h;
-    if (top < w.el.scrollTop) w.el.scrollTop = top;
-    else if (top + h > w.el.scrollTop + w.el.clientHeight) w.el.scrollTop = top + h - w.el.clientHeight;
-  }
-  function userRow(w, i, extend, toggle, click) {
-    const l = w.list, old = [...l.sel].sort().join();
-    if (l.mode === 1) { if (click) { if (!l.sel.delete(i)) l.sel.add(i); } }
-    else if (l.mode === 2 && toggle) { if (!l.sel.delete(i)) l.sel.add(i); l.from = i; }
-    else if (l.mode === 2 && extend && l.from >= 0) { l.sel.clear(); for (let k = Math.min(i, l.from); k <= Math.max(i, l.from); k++) l.sel.add(k); }
-    else { l.sel.clear(); l.sel.add(i); l.from = i; }
-    l.cur = i;
-    drawSelection(w);
-    reveal(w, i);
-    if ([...l.sel].sort().join() !== old) emit(w, 'change');
-  }
-  function drawSelection(w) {
-    [...w.el.children].forEach((r, i) => { r.setAttribute('aria-selected', String(w.list.sel.has(i))); r.classList.toggle('shim-current', i === w.list.cur); });
-  }
-  function addRow(w, s) {
-    const r = document.createElement('div');
-    r.className = 'shim-row-item'; r.setAttribute('role', 'option'); r.setAttribute('aria-selected', 'false');
-    r.textContent = s;
-    w.list.items.push(s);
-    w.el.append(r);
-  }
-
   // ---- group box: frame and title; the content area is a child that Racket places inside the margins ----
   function groupCreate(parent, label) {
     const w = make('group', 'div', parent, 'group'), title = span('shim-group-title');
@@ -216,12 +153,12 @@ const DomLists = (ctx) => {
   function groupLabel(w, label) { const s = ctx.text(label); w.group.title.textContent = s; w.group.title.hidden = !s; w.el.setAttribute('aria-label', s); }
 
   return {
+    startingWith,
     dump: (w) => ({
       ...(w.kind === 'checkbox' ? { text: w.label.textContent, checked: isChecked(w.el) } : {}),
       ...(w.radio ? { labels: [...w.el.children].map((b) => b.textContent), sel: w.radio.sel } : {}),
       ...(w.choice ? { labels: [...w.choice.items], sel: w.choice.sel } : {}),
       ...(w.slider ? { value: w.slider.value, min: w.slider.lo, max: w.slider.hi } : {}),
-      ...(w.list ? { labels: [...w.list.items], sel: [...w.list.sel].sort((a, b) => a - b), first: Math.floor(w.el.scrollTop / rowHeight(w)) } : {}),
       ...(w.group ? { text: w.group.title.textContent } : {}),
     }),
     api: {
@@ -253,34 +190,6 @@ const DomLists = (ctx) => {
       sliderCreate,
       sliderSet(id, v) { setSlider(get(id), v); },
       sliderGet: (id) => get(id).slider.value,
-
-      listCreate,
-      listAppend(id, s) { addRow(get(id), s); },
-      listClear(id) { const w = get(id); Object.assign(w.list, { cur: -1, from: -1, want: -1 }); w.list.items.length = 0; w.list.sel.clear(); w.el.replaceChildren(); },
-      listString(id, i, s) { const w = get(id); if (w.el.children[i]) { w.list.items[i] = s; w.el.children[i].textContent = s; } },
-      listDelete(id, i) {
-        const w = get(id), l = w.list;
-        if (!w.el.children[i]) return;
-        w.el.children[i].remove();
-        l.items.splice(i, 1);
-        l.sel = new Set([...l.sel].filter((k) => k !== i).map((k) => (k > i ? k - 1 : k)));
-        for (const k of ['cur', 'from']) if (l[k] > i || l[k] >= l.items.length) l[k]--;
-        drawSelection(w);
-      },
-      listCount: (id) => get(id).list.items.length,
-      listIsSelected: (id, i) => (get(id).list.sel.has(i) ? 1 : 0),
-      listSelect(id, i, on) {
-        const w = get(id), l = w.list;
-        if (i < 0 || i >= l.items.length) return;
-        if (on) { if (l.mode === 0) l.sel.clear(); l.sel.add(i); } else l.sel.delete(i);
-        drawSelection(w);
-      },
-      listCurrent(id, i) { const w = get(id); if (i >= 0 && i < w.list.items.length) { w.list.cur = w.list.from = i; drawSelection(w); reveal(w, i); } },
-      listSelectedCount: (id) => get(id).list.sel.size,
-      listSelectedAt: (id, k) => [...get(id).list.sel].sort((a, b) => a - b)[k] ?? -1,
-      listScroll(id, i) { const w = get(id); if (i >= 0 && i < w.list.items.length) reveal(w, i); },
-      listFirst: (id) => { const w = get(id); return Math.floor(w.el.scrollTop / rowHeight(w)); },
-      listVisible: (id) => { const w = get(id); return w.list.items.length ? Math.max(1, visibleRows(w)) : 0; },
 
       groupCreate,
       groupContent: (id) => get(id).group.content.id,

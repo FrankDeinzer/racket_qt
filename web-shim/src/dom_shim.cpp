@@ -1,6 +1,7 @@
 // DOM implementation of the shim_* contract (docs/2026-12-30_prompt.md): runs on the browser main thread, reached from Racket
 // through the generated W_shim_* proxies. Everything not defined here is a logging stub (tools/gen-stubs.py).
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 #include <emscripten.h>
@@ -371,5 +372,108 @@ int shim_widget_set_font(void* widget_ptr, const char* face, double size, int si
     EM_ASM({ DomShim.font($0, $1 ? UTF8ToString($1) : "", $2, $3, $4, $5, $6); }, widget_ptr, face, size, size_in_pixels, bold, italic, underline);
     return 1;
 }
+
+// ---- list box with several columns (dom-listbox.js); rows and selection are shared with the simple one ---------------------
+void* shim_list_tree_create(void* p, int kind, int ncols, shim_callback_t cb, void* ud) { return HANDLE(EM_ASM_INT({ return DomShim.treeCreate($0, $1, $2, $3, $4); }, p, kind, ncols, cb, ud)); }
+void shim_list_tree_set_headers_visible(void* w, int on) { EM_ASM({ DomShim.treeHead($0, $1); }, w, on); }
+void shim_list_tree_set_sections_movable(void* w, int on) { EM_ASM({ DomShim.treeMovable($0, $1); }, w, on); }
+void shim_list_tree_set_header_clicked_cb(void* w, shim_header_click_cb_t cb, void* ud) { EM_ASM({ DomShim.treeClickable($0, $1, $2); }, w, cb, ud); }
+void shim_list_tree_set_column_label(void* w, int col, const char* s) { EM_ASM({ DomShim.treeTitle($0, $1, UTF8ToString($2)); }, w, col, s); }
+void shim_list_tree_set_column_width(void* w, int col, int width, int mn, int mx) { EM_ASM({ DomShim.treeSetWidth($0, $1, $2, $3, $4); }, w, col, width, mn, mx); }
+void shim_list_tree_get_column_width(void* w, int col, int* out_w, int* out_mn, int* out_mx)
+{
+    int* out[] = { out_w, out_mn, out_mx };
+    for (int i = 0; i < 3; i++) *out[i] = EM_ASM_INT({ return DomShim.treeWidth($0, $1, $2); }, w, col, i);
+}
+void shim_list_tree_move_column(void* w, int logical, int pos) { EM_ASM({ DomShim.treeMove($0, $1, $2); }, w, logical, pos); }
+int shim_list_tree_column_at_visual_pos(void* w, int pos) { return EM_ASM_INT({ return DomShim.treeColumnAt($0, $1); }, w, pos); }
+void shim_list_tree_append_row(void* w, const char* s) { EM_ASM({ DomShim.treeAppend($0, UTF8ToString($1)); }, w, s); }
+void shim_list_tree_set_cell(void* w, int row, int col, const char* s) { EM_ASM({ DomShim.treeCell($0, $1, $2, UTF8ToString($3)); }, w, row, col, s); }
+void shim_list_tree_append_column(void* w, const char* s) { EM_ASM({ DomShim.treeAddColumn($0, UTF8ToString($1)); }, w, s); }
+void shim_list_tree_delete_column(void* w, int col) { EM_ASM({ DomShim.treeDeleteColumn($0, $1); }, w, col); }
+void shim_list_tree_clear(void* w) { shim_list_box_clear(w); }
+void shim_list_tree_delete_row(void* w, int i) { shim_list_box_delete(w, i); }
+int shim_list_tree_count(void* w) { return shim_list_box_count(w); }
+int shim_list_tree_is_selected(void* w, int i) { return shim_list_box_is_selected(w, i); }
+void shim_list_tree_select(void* w, int i, int on) { shim_list_box_select(w, i, on); }
+void shim_list_tree_set_current(void* w, int i) { shim_list_box_set_current(w, i); }
+int shim_list_tree_selected_count(void* w) { return shim_list_box_selected_count(w); }
+int shim_list_tree_selected_at(void* w, int k) { return shim_list_box_selected_at(w, k); }
+void shim_list_tree_scroll_to(void* w, int i) { shim_list_box_scroll_to(w, i); }
+int shim_list_tree_first_visible(void* w) { return shim_list_box_first_visible(w); }
+int shim_list_tree_visible_count(void* w) { return shim_list_box_visible_count(w); }
+
+// ---- printing (dom-print.js) ------------------------------------------------------------------------------------------------
+void* shim_printer_create(void) { return HANDLE(EM_ASM_INT({ return DomShim.printerCreate(); })); }
+void shim_printer_destroy(void* p) { EM_ASM({ DomShim.printerDestroy($0); }, p); }
+void shim_printer_set_page_setup(void* p, int paper, int landscape) { EM_ASM({ DomShim.printerSet($0, $1, $2); }, p, paper, landscape); }
+int shim_printer_get_page_setup(void* p, int* out_landscape)
+{
+    *out_landscape = EM_ASM_INT({ return DomShim.printerLandscape($0); }, p);
+    return EM_ASM_INT({ return DomShim.printerPaper($0); }, p);
+}
+// The browser asks at the end of the job; Racket only queues the answer.
+void shim_printer_show_print_dialog(void*, void*, shim_printer_dialog_cb_t cb, void* ud) { cb(ud, 1); }
+void shim_printer_show_page_setup_dialog(void* p, void* parent, shim_printer_dialog_cb_t cb, void* ud) { EM_ASM({ DomShim.printerSetup($0, $1, $2, $3); }, p, parent, cb, ud); }
+void* shim_printer_begin_job(void* p, const char* title) { return HANDLE(EM_ASM_INT({ return DomShim.printerBegin($0, UTF8ToString($1)); }, p, title ? title : "")); }
+void shim_printer_draw_page(void* p, void*, const unsigned char* argb, int w, int h, int stride)
+{
+    if (w <= 0 || h <= 0) return;
+    std::vector<uint32_t> page((size_t)w * h);
+    for (int y = 0; y < h; y++) {
+        const uint32_t* s = reinterpret_cast<const uint32_t*>(argb + (ptrdiff_t)y * stride);
+        for (int x = 0; x < w; x++) {
+            const uint32_t c = s[x], white = 255 - (c >> 24);     // premultiplied, on white paper
+            page[(size_t)y * w + x] = 0xFF000000u | (((c & 0xFF) + white) << 16) | ((((c >> 8) & 0xFF) + white) << 8) | (((c >> 16) & 0xFF) + white);
+        }
+    }
+    EM_ASM({ DomShim.printerPage($0, HEAPU8, $1 >>> 0, $2, $3); }, p, page.data(), w, h);
+}
+int shim_printer_new_page(void*) { return 1; }                     // every draw_page is a sheet of its own
+void shim_printer_end_job(void* p) { EM_ASM({ DomShim.printerEnd($0); }, p); }
+
+// ---- pictures on the clipboard, dropped files, bell -------------------------------------------------------------------------
+void shim_clipboard_set_image(const uint8_t* src, int w, int h) { if (w > 0 && h > 0) EM_ASM({ DomShim.clipboardWriteImage(HEAPU8, $0 >>> 0, $1, $2); }, src, w, h); }
+int shim_clipboard_image_size(int* out_w, int* out_h)
+{
+    const int w = EM_ASM_INT({ return DomShim.clipboardImageSize(0); });
+    if (!w) return 0;
+    *out_w = w;
+    *out_h = EM_ASM_INT({ return DomShim.clipboardImageSize(1); });
+    return 1;
+}
+int shim_clipboard_has_image(void) { return EM_ASM_INT({ return DomShim.clipboardImageSize(0) ? 1 : 0; }); }
+void shim_clipboard_get_image_argb(uint8_t* dst, int w, int h)
+{
+    memset(dst, 0, (size_t)w * h * 4);
+    EM_ASM({ DomShim.clipboardReadImage(HEAPU8, $0 >>> 0, $1, $2); }, dst, w, h);
+}
+void shim_window_set_drop_cb(void* w, shim_drop_cb_t cb, void* ud) { EM_ASM({ DomShim.setCb($0, 'drop', $1, $2); }, w, cb, ud); }
+void shim_widget_set_drop_cb(void* w, shim_drop_cb_t cb, void* ud) { EM_ASM({ DomShim.setCb($0, 'drop', $1, $2); }, w, cb, ud); }
+void shim_bell(void) { EM_ASM({ DomShim.bell(); }); }
+
+// ---- deliberately without effect ---------------------------------------------------------------------------------------------
+// OpenGL: the image has no GL library that could draw into a context. NULL is the documented answer for that: the canvas stays an ordinary
+// one and get-gl-context returns #f.
+void* shim_canvas_gl_create(void*, int, int, int, int, int) { return nullptr; }
+int shim_gl_is_valid(void*) { return 0; }
+int shim_gl_make_current(void*) { return 0; }
+void shim_gl_done_current(void*) {}
+void shim_gl_swap(void*) {}
+int shim_gl_pixel_width(void*) { return 0; }
+int shim_gl_pixel_height(void*) { return 0; }
+void* shim_gl_get_handle(void*) { return nullptr; }
+// A page cannot move the mouse pointer.
+int shim_cursor_set_pos(int, int) { return 0; }
+// Desktop test hook: write the job into a PDF file instead of asking.
+void shim_printer_set_output_pdf(void*, const char*) {}
+void* shim_get_x11_display(void) { return nullptr; }
+unsigned long shim_widget_get_x11_window(void*) { return 0; }
+void shim_menu_debug_dump(void*) {}
+// The proxy layer answers these itself (gen-proxies.py, SPECIAL); only the linker needs them.
+void shim_app_quit(void) {}
+void shim_pump(int) {}
+long long shim_pump_us(int) { return 0; }
+int shim_events_pending(void) { return 0; }
 
 }  // extern "C"

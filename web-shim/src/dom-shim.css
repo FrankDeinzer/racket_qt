@@ -85,7 +85,7 @@ button.shim-button:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -
 [aria-checked="true"] > .shim-check-mark { background: #2f6fd0; border-color: #2f6fd0; }
 [aria-checked="true"] > .shim-check-mark::after { content: ""; width: 3px; height: 7px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 [aria-checked="true"] > .shim-radio-mark { border: 4px solid #2f6fd0; }
-.shim-checkbox:focus-visible, .shim-radio:focus-visible, .shim-choice:focus-visible, .shim-slider:focus-visible, .shim-listbox:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -2px; }
+.shim-checkbox:focus-visible, .shim-radio:focus-visible, .shim-choice:focus-visible, .shim-slider:focus-visible, .shim-list:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -2px; }
 .shim-radio:disabled { opacity: .5; }
 .shim-radiobox { display: flex; flex-direction: column; justify-content: flex-start; padding: 4px 0 4px 3px; overflow: hidden; }
 .shim-radiobox.shim-row { flex-direction: row; gap: 6px; }
@@ -104,11 +104,21 @@ button.shim-button:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -
 .shim-slider-knob { width: 18px; height: 18px; border-radius: 50%; background: #fff; }
 .shim-horizontal > .shim-slider-knob { top: 50%; margin-top: -9px; } .shim-vertical > .shim-slider-knob { left: 50%; margin-left: -9px; }
 
-/* list box; the row height is ROW in dom-lists.js */
-.shim-listbox { border: 1px solid #9aa1ac; background: #fff; overflow: auto; }
+/* list boxes; the row height is ROW, the header height HEAD in dom-listbox.js */
+.shim-list { border: 1px solid #9aa1ac; background: #fff; overflow: auto; }
 .shim-row-item { min-height: 18px; line-height: 18px; padding: 0 5px; white-space: pre; width: max-content; min-width: 100%; box-sizing: border-box; cursor: default; }
 .shim-row-item[aria-selected="true"] { background: #2f6fd0; color: #fff; }
-.shim-listbox:focus-visible > .shim-current { outline: 1px dotted #1b1d21; outline-offset: -1px; }
+.shim-list:focus-visible .shim-current { outline: 1px dotted #1b1d21; outline-offset: -1px; }
+.shim-list-head[hidden] { display: none; }
+.shim-list-head, .shim-listtree .shim-row-item { display: grid; grid-template-columns: var(--cols); width: 100%; min-width: var(--cols-min); padding: 0; }
+.shim-list-head { position: sticky; top: 0; z-index: 1; height: 22px; background: #e9ebef; box-shadow: inset 0 -1px #b9bfc9; touch-action: none; }
+.shim-list-title { position: relative; min-width: 0; padding: 0 8px 0 5px; line-height: 21px; white-space: pre; overflow: hidden; text-overflow: ellipsis; box-shadow: inset -1px 0 #b9bfc9; cursor: default; }
+.shim-clickable > .shim-list-title:hover { background: #dfe2e7; }
+.shim-list-grip { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.shim-cell { min-width: 0; padding: 0 5px; overflow: hidden; text-overflow: ellipsis; }
+
+.shim-print { position: fixed; left: -10px; top: 0; width: 1px; height: 1px; border: 0; visibility: hidden; }
+.shim-drop { outline: 2px solid #2f6fd0; outline-offset: -2px; }
 
 /* group box: 5 px margins, 20 px at the top with a title (shim_group_panel_get_content_margins) */
 .shim-group { overflow: hidden; } .shim-groupcontent { overflow: hidden; }

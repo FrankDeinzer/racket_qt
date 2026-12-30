@@ -319,14 +319,18 @@ const DomShim = (() => {
 
   const controls = DomControls({ make, get, emit, focus, text: stripMnemonic });
   const lists = DomLists({ make, get, emit, focus, text: stripMnemonic, popup: menus.popupList });
+  const listboxes = DomListbox({ make, get, emit, focus, startingWith: lists.startingWith });
 
   const files = DomFiles({ get, focus, windowOf, place, api: () => api, fs: () => M.FS, js: (f) => ({ js: f }),
-    answer(fn, ud, path) {
-      let p = 0;
-      if (path !== null) { const n = path.length * 4 + 1; p = M._malloc(n); M.stringToUTF8(path, p, n); }
-      M._dom_call_s(fn, ud, p);                                          // the proxy layer copies the string
-      if (p) M._free(p);
-    } });
+    answer: callString });
+  /** @param {string|null} s */
+  function callString(fn, ud, s) {
+    let p = 0;
+    if (s !== null) { const n = s.length * 4 + 1; p = M._malloc(n); M.stringToUTF8(s, p, n); }
+    M._dom_call_s(fn, ud, p);                                            // the proxy layer copies the string
+    if (p) M._free(p);
+  }
+  const printing = DomPrint({ get, windowOf, place, api: () => api, js: (f) => ({ js: f }), answer: (fn, ud, ok) => M._dom_call_1(fn, ud, ok) });
   let displayCb = /** @type {any} */ (null);
 
   function labelCreate(parent, text) {
@@ -409,7 +413,8 @@ const DomShim = (() => {
   // Racket reads and writes `clip`. The browser hands out the system clipboard only during a copy/cut/paste event and wants the answer at
   // once, but Racket copies later in its own thread: answer from `selection`, which Racket keeps up to date, then send Racket the key.
   // Safe Exam Browser delivers only these events, no keydown (HACKING §85.18).
-  let clip = '', selection = '';
+  // The clipboard holds a text or a picture (`clipPic`), never both.
+  let clip = '', selection = '', clipPic = /** @type {ImageData|null} */ (null);
   const CLIP_KEYS = { copy: 0x43, cut: 0x58, paste: 0x56 };
   function clipboardEvent(e) {
     const own = document.activeElement?.closest('.shim-canvas'), w = own instanceof HTMLElement ? get(Number(own.dataset.shimId)) : null;
@@ -417,15 +422,99 @@ const DomShim = (() => {
     e.preventDefault();
     if (e.type === 'paste') {
       const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n');
-      if (!text) return;
-      clip = text;
+      const file = text ? null : [...e.clipboardData.files].find((f) => f.type.startsWith('image/'));
+      if (file) {                                                        // must be taken during the event, but decodes later
+        decode(file).then((img) => { clip = ''; clipPic = img; sendKey(w, 0, { key: CLIP_KEYS.paste, text: 0, mods: 2 }); }).catch(() => console.warn('clipboard: picture cannot be read'));
+        return;
+      }
+      if (!text && !clipPic) return;
+      if (text) { clip = text; clipPic = null; }
     } else if (selection) {
       e.clipboardData.setData('text/plain', selection);
-      clip = selection;
+      clip = selection; clipPic = null;
     }
     sendKey(w, 0, { key: CLIP_KEYS[e.type], text: 0, mods: 2 });
   }
+  async function decode(file) {
+    const b = await createImageBitmap(file), c = document.createElement('canvas'), ctx = /** @type {any} */ (c.getContext('2d'));
+    c.width = b.width; c.height = b.height;
+    ctx.drawImage(b, 0, 0);
+    return ctx.getImageData(0, 0, b.width, b.height);
+  }
+  /** bytes A, R, G, B, colours multiplied by alpha */
+  function clipboardWriteImage(heap, ptr, width, height) {
+    const img = new ImageData(width, height), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = heap[ptr + i];
+      for (let k = 0; k < 3; k++) d[i + k] = a ? Math.round(heap[ptr + i + 1 + k] * 255 / a) : 0;
+      d[i + 3] = a;
+    }
+    clip = ''; clipPic = img;
+    if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') return;
+    const c = document.createElement('canvas');
+    c.width = width; c.height = height;
+    /** @type {any} */ (c.getContext('2d')).putImageData(img, 0, 0);
+    // a promise, so that Safari still counts the call as part of the click
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('empty'))), 'image/png')) })]).catch(() => {});
+  }
+  /** The clipboard may have changed since Racket asked for the size: copy only what fits into its buffer (already zeroed). */
+  function clipboardReadImage(heap, ptr, width, height) {
+    if (!clipPic) return;
+    const { data, width: iw, height: ih } = clipPic;
+    for (let y = 0; y < Math.min(height, ih); y++) for (let x = 0; x < Math.min(width, iw); x++) {
+      const s = (y * iw + x) * 4, d = ptr + (y * width + x) * 4;
+      heap[d] = data[s + 3]; heap[d + 1] = data[s]; heap[d + 2] = data[s + 1]; heap[d + 3] = data[s + 2];
+    }
+  }
+
+  // ---- files dropped from the desktop: copied into the in-memory file system, then reported by path ----
+  const DROP_DIR = '/dropped';
+  function dropTarget(e) {
+    if (![...(e.dataTransfer?.types || [])].includes('Files') || !(e.target instanceof Element)) return null;
+    const el = /** @type {HTMLElement|null} */ (e.target.closest('.shim-w'));
+    for (let w = el && widgets.get(Number(el.dataset.shimId)); w; w = w.parent ? widgets.get(w.parent) : null) if (w.cb.drop && w.enabled) return w;
+    return null;
+  }
+  function store(name, bytes) {
+    const clean = name.replace(/[/\0-\x1f]/g, '_').replace(/^\.+/, '_') || 'file', [, stem, ext] = /** @type {any} */ (/^(.*?)(\.[^.]*)?$/.exec(clean));
+    M.FS.mkdirTree(DROP_DIR);
+    let path = `${DROP_DIR}/${clean}`;
+    for (let n = 2; M.FS.analyzePath(path).exists; n++) path = `${DROP_DIR}/${stem}-${n}${ext || ''}`;
+    M.FS.writeFile(path, bytes);
+    return path;
+  }
+  async function drop(w, list) {
+    for (const f of list) {
+      let bytes;
+      try { bytes = new Uint8Array(await f.arrayBuffer()); } catch { console.warn(`drop: ${f.name} cannot be read (folder?)`); continue; }
+      const c = w.cb.drop;
+      if (!c || !widgets.has(w.id)) return;                              // closed in the meantime
+      callString(c.fn, c.ud, store(f.name, bytes));
+    }
+  }
+  function installDrop() {
+    let marked = /** @type {HTMLElement|null} */ (null);
+    const mark = (el) => { marked?.classList.remove('shim-drop'); marked = el; marked?.classList.add('shim-drop'); };
+    // Always prevented: the browser would otherwise leave the page and open the file, and all unsaved work would be gone.
+    document.addEventListener('dragover', (e) => { e.preventDefault(); const w = dropTarget(e); mark(w?.el || null); if (e.dataTransfer) e.dataTransfer.dropEffect = w ? 'copy' : 'none'; });
+    document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) mark(null); });
+    document.addEventListener('drop', (e) => { e.preventDefault(); mark(null); const w = dropTarget(e); if (w && e.dataTransfer) drop(w, [...e.dataTransfer.files]); });
+  }
+
+  /** @type {AudioContext|null} */
+  let audio = null;
+  function bell() {
+    try {
+      const a = audio ||= new AudioContext(), o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = 660; g.gain.setValueAtTime(0.15, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.15);
+      o.connect(g).connect(a.destination);
+      o.start(); o.stop(a.currentTime + 0.15);
+      stats.bells++;
+    } catch { /* no sound output */ }
+  }
+
   function clipboardWrite(text) {
+    clipPic = null;
     if (text === clip) return;                                           // Racket's own copy after a copy event: already there
     clip = text;
     // Edit menu: no event to answer. Works in a normal browser shortly after a click, not with SEB's private clipboard.
@@ -446,7 +535,7 @@ const DomShim = (() => {
   }
 
   /** Copies converted RGBA pixels out of the (shared) WASM memory; drawn with the next frame. */
-  const stats = { blits: 0, convertMs: 0, copyMs: 0, keys: 0, keyAt: 0, /** @type {number[]} */ latency: [] };
+  const stats = { bells: 0, blits: 0, convertMs: 0, copyMs: 0, keys: 0, keyAt: 0, /** @type {number[]} */ latency: [] };
   function blit(id, heap, ptr, width, height, convertMs) {
     const t0 = performance.now(), c = get(id).cv;
     if (!c.image || c.image.width !== width || c.image.height !== height) c.image = new ImageData(width, height);
@@ -538,6 +627,7 @@ const DomShim = (() => {
       measureBox = document.createElement('div');
       measureBox.className = 'shim-measure';
       desktop.append(measureBox);
+      installDrop();
       menus.install();                                       // before the listeners below: an open menu comes first
       // Focus never follows the browser's default (Safari does not focus buttons, a click on a label would drop the focus): do it here.
       desktop.addEventListener('mousedown', (e) => e.preventDefault());
@@ -612,6 +702,9 @@ const DomShim = (() => {
 
     ...controls.api,
     ...lists.api,
+    ...listboxes.api,
+    ...printing,
+    bell,
     ...menus.api,
     menubarAdd: (bar, id) => menus.api.menubarAdd(get(bar), id),
     menubarEnable: (bar, pos, on) => menus.api.menubarEnable(get(bar), pos, on),
@@ -634,6 +727,9 @@ const DomShim = (() => {
       w.el.replaceChildren(...(!c ? [w.text] : right ? [w.text, c] : [c, w.text]));
       w.el.classList.toggle('shim-with-icon', !!c);
     },
+    clipboardWriteImage, clipboardReadImage,
+    /** 0 width, 1 height; 0 without a picture */
+    clipboardImageSize: (i) => (clipPic ? [clipPic.width, clipPic.height][i] : 0),
     clipboardWrite, clipboardRead: () => clip, setSelection(text) { selection = text; },
     canvasCreate, blit, repaint,
     canvasPolicy(id, policy) { const c = get(id).cv; if (c.policy === 'none') return; c.policy = policy; c.keys.tabIndex = policy === 'tab' ? 0 : -1; },
@@ -675,6 +771,7 @@ const DomShim = (() => {
       ...(w.sb ? { max: w.sb.max, page: w.sb.page, value: w.sb.value, vertical: w.sb.vertical } : {}),
       ...controls.dump(w),
       ...lists.dump(w),
+      ...listboxes.dump(w),
       children: [...widgets.values()].filter((c) => c.parent === w.id).map(node),
     });
     /** @type {any} */ (window).__shim = { dump: () => [...widgets.values()].filter((w) => !w.parent).map(node), stack: () => [...stack], stats, menus: menus.dump };
