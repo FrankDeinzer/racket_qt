@@ -10,11 +10,12 @@
 ;; drracket-core (HACKING §85.14): the real DrRacket; its dependency closure is resolved against the 9.4 release catalog.
 ;; gui-lib comes from OUR fork (wx/qt backend, third_party/gui), not from the catalog. draw-lib comes from the 9.4 release
 ;; catalog so that the fork's package patch for Cairo FFI types (cairo_pattern_reference, ...) applies to it.
-;; htdp-lib: teaching languages, 2htdp/image, 2htdp/universe, htdp/matrix; plot-lib + plot-gui-lib: plot in the REPL.
+;; The packages: every usable entry of web-shim/packages.rktd.  web-shim/tools/make-image.rkt then picks the ones of a profile.
+(require (only-in "../../../web-shim/tools/packages.rkt" usable-names))
 (provide app)
 
 (define app
-  (hash 'pkgs       '(draw-lib drracket-core drracket math-lib htdp-lib plot-lib plot-gui-lib)
+  (hash 'pkgs       (append '(draw-lib drracket-core) (map string->symbol (usable-names)))
         'wasm-libs  '(draw)
         'local-pkgs '("../../../third_party/gui/gui-lib")
         'target     'node))
