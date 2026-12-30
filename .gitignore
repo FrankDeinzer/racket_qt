@@ -2,3 +2,4 @@ qt-shim/build/
 compiled/
 tmp/
 tests/sweep/out/
+web-shim/build/

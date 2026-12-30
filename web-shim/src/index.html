@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Racket (DOM shim)</title>
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #d8dbe0; }</style>
+</head>
+<body>
+<script>
+// ?prog=<file> chooses the Racket program (served from prog/), written to /app/main.rkt before Racket starts.
+var prog = new URLSearchParams(location.search).get('prog') || 'hello-gui.rkt';
+var Module = {
+  print: (s) => console.log(s),
+  printErr: (s) => console.warn(s),
+  preRun: [() => {
+    Module.addRunDependency('prog');
+    if (!/^[\w-]+\.rkt$/.test(prog)) throw new Error('bad program name: ' + prog);
+    fetch('prog/' + prog).then((r) => { if (!r.ok) throw new Error(prog + ': HTTP ' + r.status); return r.text(); }).then((t) => {
+      Module.FS_createPath('/', 'app', true, true);
+      Module.FS.writeFile('/app/main.rkt', t);
+      Module.removeRunDependency('prog');
+    }).catch((e) => console.error('PROGRAM-LOAD-FAILED ' + e.message));
+  }],
+};
+</script>
+<script src="payload.js"></script>
+<script src="racket_dom.js"></script>
+</body>
+</html>

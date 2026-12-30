@@ -1,0 +1,88 @@
+# Racket CS 9.3 + the DOM shim in one WASM module, without Qt (docs/2026-12-30_prompt.md). Derived from qt-shim/wasm/CMakeLists.txt;
+# the Racket inputs come from the fork's build tree, the shim_* contract from qt-shim/src/shim.cpp.
+#
+#   source ~/emsdk/emsdk_env.sh        # 4.0.7: the version the Racket objects were built with
+#   python3 -I web-shim/tools/unpack-module-data.py <old>.js <old>.data web-shim/build/image
+#   emcmake cmake -S web-shim -B web-shim/build/dom -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build web-shim/build/dom
+cmake_minimum_required(VERSION 3.21)
+project(racket_dom LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+
+get_filename_component(TOP "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+set(FORK "${TOP}/third_party/racket-wasm-backend" CACHE PATH "racket-wasm-backend checkout with a finished build under .work/")
+set(IMAGE_TREE "${CMAKE_CURRENT_LIST_DIR}/build/image/tree" CACHE PATH "Racket file tree (boot files, collects, share, pkgs)")
+set(RS "${FORK}/.work/racket/racket/src")
+set(RC "${RS}/build/cs/c")
+foreach(f "${RC}/boot.o" "${RC}/wasm-deps/.wasm-deps-linkflags.txt" "${IMAGE_TREE}/racket.boot")
+  if(NOT EXISTS "${f}")
+    message(FATAL_ERROR "Missing ${f} (see the header of this file and docs/HACKING.md §85.4)")
+  endif()
+endforeach()
+
+add_compile_options(-pthread)
+add_link_options(-pthread)
+
+# --- generated code: stubs for unimplemented shim_* functions, thread proxies, Chez symbol table ---------------------------
+set(SHIM_CPP "${TOP}/qt-shim/src/shim.cpp")
+set(DOM_CPP "${CMAKE_CURRENT_LIST_DIR}/src/dom_shim.cpp")
+set(GEN_PROXIES "${TOP}/qt-shim/wasm/tools/gen-proxies.py")
+set(GEN_STUBS "${CMAKE_CURRENT_LIST_DIR}/tools/gen-stubs.py")
+set(GEN "${CMAKE_CURRENT_BINARY_DIR}/gen")
+find_program(PYTHON3 python3 REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+add_custom_command(
+  OUTPUT "${GEN}/shim_wasm_proxy.cpp" "${GEN}/wasm_shim.inc" "${GEN}/rqt_wasm_extras.inc"
+  COMMAND "${PYTHON3}" -I "${GEN_PROXIES}" "${SHIM_CPP}" "${RS}/cs/c/wasm_extras.inc" "${GEN}"
+  DEPENDS "${SHIM_CPP}" "${GEN_PROXIES}" "${RS}/cs/c/wasm_extras.inc")
+add_custom_command(
+  OUTPUT "${GEN}/shim_stubs.cpp" "${GEN}/shim_types.h"
+  COMMAND "${PYTHON3}" -I "${GEN_STUBS}" "${SHIM_CPP}" "${DOM_CPP}" "${GEN}"
+  DEPENDS "${SHIM_CPP}" "${DOM_CPP}" "${GEN_STUBS}")
+set_source_files_properties("${DOM_CPP}" PROPERTIES OBJECT_DEPENDS "${GEN}/shim_types.h")
+
+# --- Racket entry point and boot.c, compiled as in qt-shim/wasm ------------------------------------------------------------
+set(MAIN_EM_C "${RS}/cs/c/main_em.c")
+set_source_files_properties("${MAIN_EM_C}" PROPERTIES
+  COMPILE_DEFINITIONS "main=racket_em_main;PORTABLE_BYTECODE"
+  INCLUDE_DIRECTORIES "${RC}/ChezScheme/tpb32l/boot/tpb32l;${RC}/ChezScheme/tpb32l/c;${RS}/ChezScheme/c"
+  COMPILE_OPTIONS "-sUSE_ZLIB=1")
+set(BOOT_C "${RS}/cs/c/boot.c")
+set_source_files_properties("${BOOT_C}" PROPERTIES
+  COMPILE_DEFINITIONS "PBCHUNK_REGISTER;RACKET_EXTRA_FOREIGN_INC=\"rqt_wasm_extras.inc\""
+  INCLUDE_DIRECTORIES "${GEN};${RS}/cs/c;${RC}/wasm-deps;${RC}/ChezScheme/tpb32l/boot/tpb32l;${RS}/rktio;${RC}/rktio"
+  OBJECT_DEPENDS "${GEN}/rqt_wasm_extras.inc;${GEN}/wasm_shim.inc")
+
+file(GLOB RACKET_O "${RC}/*.o")
+list(FILTER RACKET_O EXCLUDE REGEX "/(main_em|wasm_shell_io|boot)\\.o$")
+set_source_files_properties(${RACKET_O} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+file(STRINGS "${RC}/wasm-deps/.wasm-deps-linkflags.txt" DEP_TOKENS)
+
+add_executable(racket_dom src/main.cpp "${DOM_CPP}" "${GEN}/shim_stubs.cpp" "${GEN}/shim_wasm_proxy.cpp"
+  "${MAIN_EM_C}" "${BOOT_C}" ${RACKET_O})
+target_include_directories(racket_dom PRIVATE "${GEN}")
+# The dependency flags are "-L <dir>" pairs and "-l<lib>" in final link order.
+string(REPLACE ";" " " DEP_LINE "${DEP_TOKENS}")
+target_link_libraries(racket_dom PRIVATE
+  "${RC}/ChezScheme/tpb32l/boot/tpb32l/libkernel.a" "${RC}/ChezScheme/tpb32l/lz4/lib/liblz4.a" "${RC}/rktio/librktio.a"
+  "${DEP_LINE}")
+target_link_options(racket_dom PRIVATE
+  -lembind -sFETCH -sUSE_ZLIB=1 -sALLOW_TABLE_GROWTH=1 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sINITIAL_MEMORY=256MB
+  -sSTACK_SIZE=5MB -sPTHREAD_POOL_SIZE=6 -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0
+  "-sEXPORTED_RUNTIME_METHODS=FS,FS_createPath,FS_createDataFile,FS_createPreloadedFile,FS_unlink,addRunDependency,removeRunDependency,getValue,setValue,UTF8ToString,stringToUTF8,addFunction,removeFunction,HEAPU8,HEAP32"
+  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_setThrew,_memcpy,_memset")
+
+# --- the Racket file tree as a separate package: relinking the module does not repack 170 MB --------------------------------
+get_filename_component(EMSCRIPTEN_DIR "${CMAKE_C_COMPILER}" DIRECTORY)
+add_custom_command(
+  OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload.js" "${CMAKE_CURRENT_BINARY_DIR}/payload.data"
+  COMMAND "${PYTHON3}" "${EMSCRIPTEN_DIR}/tools/file_packager.py" payload.data
+          --preload "${IMAGE_TREE}@/" --exclude "${IMAGE_TREE}/app/*" --js-output=payload.js --no-node
+  WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+  DEPENDS "${IMAGE_TREE}/racket.boot" "${IMAGE_TREE}/share/links.rktd")
+add_custom_target(payload ALL DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/payload.js")
+
+# --- page and test programs -------------------------------------------------------------------------------------------------
+file(GLOB PROGS CONFIGURE_DEPENDS "${TOP}/qt-shim/wasm/test/*.rkt" "${CMAKE_CURRENT_LIST_DIR}/test/*.rkt")
+add_custom_target(page ALL
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/prog"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PROGS} "${CMAKE_CURRENT_BINARY_DIR}/prog"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_LIST_DIR}/src/index.html" "${CMAKE_CURRENT_BINARY_DIR}/index.html")

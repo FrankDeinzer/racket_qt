@@ -36,10 +36,15 @@ set_source_files_properties(${MAIN_EM_C} PROPERTIES
 # --- the shim and its WASM thread-proxy layer (generated from shim.cpp, tools/gen-proxies.py) ---------------
 set(SHIM_CPP "${CMAKE_CURRENT_LIST_DIR}/../src/shim.cpp")
 set(GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/gen")
+option(RQT_TRACE "measurement build: log the first call of every shim_* function (gen-proxies.py --trace)" OFF)
+set(RQT_TRACE_ARG "")
+if(RQT_TRACE)
+  set(RQT_TRACE_ARG "--trace")
+endif()
 find_program(PYTHON3 python3 REQUIRED NO_CMAKE_FIND_ROOT_PATH)
 add_custom_command(
   OUTPUT "${GEN_DIR}/shim_wasm_proxy.cpp" "${GEN_DIR}/wasm_shim.inc" "${GEN_DIR}/rqt_wasm_extras.inc"
-  COMMAND "${PYTHON3}" -I "${CMAKE_CURRENT_LIST_DIR}/tools/gen-proxies.py" "${SHIM_CPP}" "${RS}/cs/c/wasm_extras.inc" "${GEN_DIR}"
+  COMMAND "${PYTHON3}" -I "${CMAKE_CURRENT_LIST_DIR}/tools/gen-proxies.py" "${SHIM_CPP}" "${RS}/cs/c/wasm_extras.inc" "${GEN_DIR}" ${RQT_TRACE_ARG}
   DEPENDS "${SHIM_CPP}" "${CMAKE_CURRENT_LIST_DIR}/tools/gen-proxies.py" "${RS}/cs/c/wasm_extras.inc"
   COMMENT "Generating the WASM proxy layer for shim_* (gen-proxies.py)")
 set_source_files_properties("${SHIM_CPP}" PROPERTIES COMPILE_DEFINITIONS "RQT_HAVE_GL=1")

@@ -14,7 +14,8 @@ const srv = createServer((req, res) => {
   res.writeHead(200, { "Content-Type": MIME[extname(p)] || "application/octet-stream", "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Cache-Control": "no-store" });
   res.end(readFileSync(p));
 }).listen(HTTP_PORT, "127.0.0.1");
-const PORT = 9334, CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const PORT = Number(process.env.DEVTOOLS_PORT || 9334),   // own port (and HTTP_PORT) per run: several runs can go in parallel
+  CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const chrome = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${PORT}`, "--remote-debugging-address=127.0.0.1", `--user-data-dir=${OUT}/profile`, "--no-first-run", "--window-size=1100,900", ...(process.env.CHROME_GPU ? ["--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]), "about:blank"], { stdio: "ignore", detached: true });
 
 // Chrome runs in its own process group (detached) so that it and ALL its helper processes can be killed together, whatever way node ends
