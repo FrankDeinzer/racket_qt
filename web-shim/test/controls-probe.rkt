@@ -6,6 +6,8 @@
     (inherit delete get-number get-selection)
     (define/override (on-close-request i) (note 'close i) (delete i) (note 'left (get-number) (get-selection)))
     (define/augment (on-reorder l) (note 'reorder l))
+    ;; a key inside the panel must pass here once, not a second time as a key of the panel itself
+    (define/override (on-subwindow-char r e) (when (eq? (send e get-key-code) 'escape) (note 'escape)) (super on-subwindow-char r e))
     (define/override (on-focus on?) (super on-focus on?) (note 'tabs-focus on?))
     (super-new)))
 (define f (new frame% [label "controls"] [width 520] [height 400]))

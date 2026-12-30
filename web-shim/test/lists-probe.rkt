@@ -1,0 +1,31 @@
+;; check-box%, radio-box%, choice%, slider%, list-box%, group-box-panel%. Output: NOTE <control> <state> for every callback, VAL <name> <value>.
+(require racket/class racket/gui/base)
+(define (note . l) (printf "NOTE ~s\n" l))
+(define f (new frame% [label "lists"] [width 600] [height 480]))
+(define top (new horizontal-panel% [parent f] [stretchable-height #f]))
+(define gb (new group-box-panel% [parent top] [label "Group && more"]))
+(define cb (new check-box% [parent gb] [label "&Check"] [callback (lambda (c e) (note 'check (send c get-value)))]))
+(define rb (new radio-box% [parent gb] [label #f] [choices '("Red" "Green" "Blue")] [callback (lambda (r e) (note 'radio (send r get-selection)))]))
+(define side (new vertical-panel% [parent top]))
+(define ch (new choice% [parent side] [label "Pick"] [choices '("one" "two & a half" "three, the longest")] [callback (lambda (c e) (note 'choice (send c get-selection) (send c get-string-selection)))]))
+(define sl (new slider% [parent side] [label "Vol"] [min-value -10] [max-value 10] [init-value 0] [callback (lambda (s e) (note 'slider (send s get-value)))]))
+(define row (new horizontal-panel% [parent f]))
+(define (rows n) (for/list ([i n]) (format "row ~a" i)))
+(define ((list-cb name) l e) (note name (send e get-event-type) (send l get-selections)))
+(define l1 (new list-box% [parent row] [label #f] [choices (rows 40)] [callback (list-cb 'single)]))
+(define l2 (new list-box% [parent row] [label #f] [choices (rows 5)] [style '(multiple)] [callback (list-cb 'multiple)]))
+(define l3 (new list-box% [parent row] [label #f] [choices (rows 6)] [style '(extended)] [callback (list-cb 'extended)]))
+(define bar (new horizontal-panel% [parent f] [stretchable-height #f]))
+(void
+ (new button% [parent bar] [label "Program"]
+      [callback (lambda _
+                  (send cb set-value #t) (send cb set-label "Renamed") (send rb set-selection 0) (send rb enable 1 #f)
+                  (send ch append "four") (send ch set-selection 3) (send sl set-value 7)
+                  (send l1 delete 0) (send l1 append "last") (send l1 set-selection 39) (send l2 clear) (send l2 append "new") (send l3 set-string 2 "changed")
+                  (printf "VAL program ~s\n" (list (send cb get-value) (send rb get-selection) (send ch get-string-selection) (send sl get-value)
+                                                    (send l1 get-selections) (send l1 get-string 0) (send l1 get-number) (send l2 get-number) (send l3 get-string 2))))])
+ (new button% [parent bar] [label "Scroll"]
+      [callback (lambda _ (printf "VAL first ~s\n" (send l1 get-first-visible-item)) (send l1 set-first-visible-item 0) (printf "VAL first ~s ~s\n" (send l1 get-first-visible-item) (> (send l1 number-of-visible-items) 5)))]))
+(send f show #t)
+(printf "FRAME-SHOWN\n")
+(yield 'wait)

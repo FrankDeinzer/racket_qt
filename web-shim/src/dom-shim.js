@@ -11,7 +11,7 @@ const DomShim = (() => {
   /** @typedef {{fn:number, ud:number}} Cb  C function pointer (a generated trampoline) + user data */
   /** @typedef {{id:number, kind:string, el:HTMLElement, body:HTMLElement, parent:number, hidden:boolean, enabled:boolean,
    *   cb:Object<string,Cb>, x:number, y:number, w:number, h:number, win?:any, cv?:any, sb?:any, inner?:HTMLElement,
-   *   gauge?:any, tabs?:any}} Widget  inner = content area whose input is not the widget's own (tab panel) */
+   *   gauge?:any, tabs?:any, choice?:any, slider?:any, list?:any, radio?:any, group?:any, label?:any, hint?:number[]}} Widget  hint = fixed natural size, inner = content area whose input is not the widget's own (tab panel) */
   /** @type {Map<number, Widget>} */
   const widgets = new Map();
   let nextId = 1;
@@ -90,6 +90,8 @@ const DomShim = (() => {
 
   /** Natural size in whole pixels, independent of whether the widget is visible. */
   function sizeHint(id) {
+    const { hint } = get(id);
+    if (hint) return hint;
     if (get(id).sb) return [14, 14];                          // thickness, as in dom-shim.css
     const c = /** @type {HTMLElement} */ (get(id).el.cloneNode(true));
     c.hidden = false;
@@ -279,6 +281,7 @@ const DomShim = (() => {
   const stripMnemonic = (s) => s.replace(/&(.)/g, '$1');
 
   const controls = DomControls({ make, get, emit, focus, text: stripMnemonic });
+  const lists = DomLists({ make, get, emit, focus, text: stripMnemonic, popup: menus.popupList });
 
   function labelCreate(parent, text) {
     const w = make('label', 'div', parent);
@@ -552,6 +555,7 @@ const DomShim = (() => {
     setCb, watchNavKeys, watchFocus,
 
     ...controls.api,
+    ...lists.api,
     ...menus.api,
     menubarAdd: (bar, id) => menus.api.menubarAdd(get(bar), id),
     menubarEnable: (bar, pos, on) => menus.api.menubarEnable(get(bar), pos, on),
@@ -567,7 +571,8 @@ const DomShim = (() => {
 
     panelCreate(parent, border) { const w = make('panel', 'div', parent); w.el.classList.toggle('shim-border', !!border); return w.id; },
     buttonCreate,
-    buttonLabel(id, s) { get(id).el.textContent = stripMnemonic(s); },
+    /** also for check boxes, see wx/qt/check-box.rkt */
+    buttonLabel(id, s) { const w = get(id); (w.label || w.el).textContent = stripMnemonic(s); },
     clipboardWrite, clipboardRead: () => clip, setSelection(text) { selection = text; },
     canvasCreate, blit, repaint,
     canvasPolicy(id, policy) { const c = get(id).cv; if (c.policy === 'none') return; c.policy = policy; c.keys.tabIndex = policy === 'tab' ? 0 : -1; },
@@ -605,6 +610,7 @@ const DomShim = (() => {
       focus: w.el.contains(document.activeElement),
       ...(w.sb ? { max: w.sb.max, page: w.sb.page, value: w.sb.value, vertical: w.sb.vertical } : {}),
       ...controls.dump(w),
+      ...lists.dump(w),
       children: [...widgets.values()].filter((c) => c.parent === w.id).map(node),
     });
     /** @type {any} */ (window).__shim = { dump: () => [...widgets.values()].filter((w) => !w.parent).map(node), stack: () => [...stack], stats, menus: menus.dump };

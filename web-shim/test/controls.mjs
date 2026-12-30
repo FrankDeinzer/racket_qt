@@ -45,6 +45,12 @@ export async function run(t) {
   await key('x', 88, 'x'); await key('ArrowLeft', 37); await key('y', 89, 'y');
   await expect('typing in the content goes to the editor, tabs stay', () => button('Text'), 'VAL text "yx"');
   t.check('leaving reported once, the content does not count', JSON.stringify(focusNotes()) === '["NOTE (tabs-focus #t)","NOTE (tabs-focus #f)"]', focusNotes());
+  await t.clickAt(...await t.at('.shim-tabcontent .shim-surface')); await t.sleep(250);
+  t.check('focus from a button into the content does not count either', focusNotes().length === 2, focusNotes());
+  await expect('a key in the content is reported once', () => key('Escape', 27), 'NOTE (escape)');
+  await t.clickAt(...await tab(0)); await t.sleep(200);
+  await expect('Escape in the strip reaches Racket', () => key('Escape', 27), 'NOTE (escape)');
+  await expect('back to the third tab', async () => t.clickAt(...await tab(2)), 'NOTE (tab 2 "Three && more")');
 
   // ---- reorder ----
   await expect('drag the third tab to the front', async () => { const a = await tab(2), b = await tab(0); await t.drag(a, [b[0] - 15, b[1]]); }, 'NOTE (reorder (0 2 1))', 'NOTE (reorder (1 0 2))');

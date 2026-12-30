@@ -266,6 +266,50 @@ void shim_tab_panel_set_options(void* handle, int closable, int movable, shim_na
     EM_ASM({ DomShim.tabOptions($0, $1, $2, $3, $4, $5, $6); }, handle, closable, movable, close_cb, close_ud, move_cb, move_ud);
 }
 
+// ---- check box, radio box, choice, slider, list box, group box (dom-lists.js) ------------------------------------------------
+void* shim_check_box_create(void* p, const char* label, shim_callback_t cb, void* ud) { return HANDLE(EM_ASM_INT({ return DomShim.checkCreate($0, UTF8ToString($1), $2, $3); }, p, label, cb, ud)); }
+void shim_check_box_set_checked(void* w, int on) { EM_ASM({ DomShim.checkSet($0, $1); }, w, on); }
+int shim_check_box_get_checked(void* w) { return EM_ASM_INT({ return DomShim.checkGet($0); }, w); }
+void* shim_radio_box_create(void* p, int horizontal, shim_callback_t cb, void* ud) { return HANDLE(EM_ASM_INT({ return DomShim.radioCreate($0, $1, $2, $3); }, p, horizontal, cb, ud)); }
+void shim_radio_box_append_button(void* w, const char* label) { EM_ASM({ DomShim.radioAppend($0, UTF8ToString($1)); }, w, label); }
+void shim_radio_box_set_selection(void* w, int i) { EM_ASM({ DomShim.radioSet($0, $1); }, w, i); }
+int shim_radio_box_get_selection(void* w) { return EM_ASM_INT({ return DomShim.radioGet($0); }, w); }
+void shim_radio_box_enable_button(void* w, int i, int on) { EM_ASM({ DomShim.radioEnable($0, $1, $2); }, w, i, on); }
+int shim_radio_box_button_focus(void* w, int i) { return EM_ASM_INT({ return DomShim.radioFocus($0, $1); }, w, i); }
+void* shim_choice_create(void* p, shim_callback_t cb, void* ud) { return HANDLE(EM_ASM_INT({ return DomShim.choiceCreate($0, $1, $2); }, p, cb, ud)); }
+void shim_choice_append(void* w, const char* s) { EM_ASM({ DomShim.choiceAppend($0, UTF8ToString($1)); }, w, s); }
+void shim_choice_clear(void* w) { EM_ASM({ DomShim.choiceClear($0); }, w); }
+void shim_choice_delete(void* w, int i) { EM_ASM({ DomShim.choiceDelete($0, $1); }, w, i); }
+int shim_choice_count(void* w) { return EM_ASM_INT({ return DomShim.choiceCount($0); }, w); }
+void shim_choice_set_selection(void* w, int i) { EM_ASM({ DomShim.choiceSet($0, $1); }, w, i); }
+int shim_choice_get_selection(void* w) { return EM_ASM_INT({ return DomShim.choiceGet($0); }, w); }
+void* shim_slider_create(void* p, int vertical, int lo, int hi, int value, shim_callback_t cb, void* ud) { return HANDLE(EM_ASM_INT({ return DomShim.sliderCreate($0, $1, $2, $3, $4, $5, $6); }, p, vertical, lo, hi, value, cb, ud)); }
+void shim_slider_set_value(void* w, int v) { EM_ASM({ DomShim.sliderSet($0, $1); }, w, v); }
+int shim_slider_get_value(void* w) { return EM_ASM_INT({ return DomShim.sliderGet($0); }, w); }
+void* shim_list_box_create(void* p, int kind, shim_callback_t cb, void* ud) { return HANDLE(EM_ASM_INT({ return DomShim.listCreate($0, $1, $2, $3); }, p, kind, cb, ud)); }
+void shim_list_box_set_activate_cb(void* w, shim_callback_t cb, void* ud) { EM_ASM({ DomShim.setCb($0, 'activate', $1, $2); }, w, cb, ud); }
+void shim_list_box_clear(void* w) { EM_ASM({ DomShim.listClear($0); }, w); }
+void shim_list_box_append(void* w, const char* s) { EM_ASM({ DomShim.listAppend($0, UTF8ToString($1)); }, w, s); }
+void shim_list_box_set_string(void* w, int i, const char* s) { EM_ASM({ DomShim.listString($0, $1, UTF8ToString($2)); }, w, i, s); }
+void shim_list_box_delete(void* w, int i) { EM_ASM({ DomShim.listDelete($0, $1); }, w, i); }
+int shim_list_box_count(void* w) { return EM_ASM_INT({ return DomShim.listCount($0); }, w); }
+int shim_list_box_is_selected(void* w, int i) { return EM_ASM_INT({ return DomShim.listIsSelected($0, $1); }, w, i); }
+void shim_list_box_select(void* w, int i, int on) { EM_ASM({ DomShim.listSelect($0, $1, $2); }, w, i, on); }
+void shim_list_box_set_current(void* w, int i) { EM_ASM({ DomShim.listCurrent($0, $1); }, w, i); }
+int shim_list_box_selected_count(void* w) { return EM_ASM_INT({ return DomShim.listSelectedCount($0); }, w); }
+int shim_list_box_selected_at(void* w, int k) { return EM_ASM_INT({ return DomShim.listSelectedAt($0, $1); }, w, k); }
+void shim_list_box_scroll_to(void* w, int i) { EM_ASM({ DomShim.listScroll($0, $1); }, w, i); }
+int shim_list_box_first_visible(void* w) { return EM_ASM_INT({ return DomShim.listFirst($0); }, w); }
+int shim_list_box_visible_count(void* w) { return EM_ASM_INT({ return DomShim.listVisible($0); }, w); }
+void* shim_group_panel_create(void* p, const char* label) { return HANDLE(EM_ASM_INT({ return DomShim.groupCreate($0, UTF8ToString($1)); }, p, label)); }
+void* shim_group_panel_get_content_widget(void* w) { return HANDLE(EM_ASM_INT({ return DomShim.groupContent($0); }, w)); }
+void shim_group_panel_set_label(void* w, const char* label) { EM_ASM({ DomShim.groupLabel($0, UTF8ToString($1)); }, w, label); }
+void shim_group_panel_get_content_margins(void* w, int* left, int* top, int* right, int* bottom)
+{
+    *left = *right = *bottom = 5;
+    *top = EM_ASM_INT({ return DomShim.groupTop($0); }, w);
+}
+
 // ---- appearance of controls -----------------------------------------------------------------------------------------------
 int shim_label_set_standard_icon(void* label_ptr, int kind) { EM_ASM({ DomShim.labelIcon($0, $1); }, label_ptr, kind); return 1; }
 int shim_widget_set_font(void* widget_ptr, const char* face, double size, int size_in_pixels, int bold, int italic, int underline)

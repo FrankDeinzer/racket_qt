@@ -8,7 +8,8 @@
  */
 const DomMenus = (ctx) => {
   const BAR_H = 24;            // must match .shim-menubar in dom-shim.css
-  /** @typedef {{id:number, label:string, checkable:boolean, checked:boolean, enabled:boolean, sep:boolean, sub:number, cb:any}} Action */
+  /** raw = label without mnemonic and shortcut, run = JavaScript handler instead of a Racket callback (both for choice lists)
+   *  @typedef {{raw?:boolean, run?:()=>void, id:number, label:string, checkable:boolean, checked:boolean, enabled:boolean, sep:boolean, sub:number, cb:any}} Action */
   /** @typedef {{id:number, title:string, items:Action[], cb:any}} Menu */
   /** @type {Map<number, Menu>} */
   const menus = new Map();
@@ -30,6 +31,8 @@ const DomMenus = (ctx) => {
     return { text: left.replace(/&(.)/g, '$1'), hint, key: m ? m[1].toLowerCase() : '' };
   }
 
+  const show1 = (a) => (a.raw ? { text: a.label, hint: '', key: '' } : parse(a.label));
+
   function add(menuId, props) {
     const m = menu(menuId), a = { id: ctx.newId(), label: '', checkable: false, checked: false, enabled: true, sep: false, sub: 0, cb: {}, ...props };
     m.items.push(a);
@@ -45,7 +48,7 @@ const DomMenus = (ctx) => {
       const row = document.createElement('div');
       row.dataset.shimId = String(a.id);
       if (a.sep) { row.className = 'shim-menu-sep'; row.setAttribute('role', 'separator'); return row; }
-      const p = parse(a.label);
+      const p = show1(a);
       row.className = 'shim-menu-item' + (i === o.sel ? ' shim-sel' : '');
       row.setAttribute('role', a.checkable ? 'menuitemcheckbox' : 'menuitem');
       row.setAttribute('aria-disabled', String(!a.enabled));
@@ -117,7 +120,16 @@ const DomMenus = (ctx) => {
     if (a.sub) { select(level, index); openSub(level, false); return; }
     close();                                                             // Qt hides the menus first, then triggers
     if (a.checkable) a.checked = !a.checked;
-    ctx.emit(a, 'click');
+    if (a.run) a.run(); else ctx.emit(a, 'click');
+  }
+
+  /** The list of a choice control: same look and keys as a menu, below (or above) the control and at least as wide. */
+  function popupList(labels, selected, r, chosen) {
+    close();
+    const m = { id: ctx.newId(), title: '', cb: {}, items: labels.map((label, i) => ({ id: ctx.newId(), label, raw: true, run: () => chosen(i), checkable: true, checked: i === selected, enabled: true, sep: false, sub: 0, cb: {} })) };
+    show(m, r.left, r.bottom, r.right, r.top);
+    open[0].el.style.minWidth = r.width + 'px';
+    if (selected >= 0) select(0, selected);
   }
 
   // ---- menu bar ----
@@ -205,15 +217,17 @@ const DomMenus = (ctx) => {
       else if (e.key === 'Escape') closeDownTo(level);
       else if (e.key === 'Enter' || e.key === ' ') { if (o.sel >= 0) { const sub = o.menu.items[o.sel].sub; choose(level, o.sel); if (sub) step(1); } }
       else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
-        const k = e.key.toLowerCase(), i = o.menu.items.findIndex((a) => usable(a) && parse(a.label).key === k);
+        const k = e.key.toLowerCase(), raw = o.menu.items[0]?.raw, n = o.menu.items.length;
+        if (raw) { for (let j = 1; j <= n; j++) { const at = (o.sel + j + n) % n; if (o.menu.items[at].label.toLowerCase().startsWith(k)) return select(level, at); } return; }
+        const i = o.menu.items.findIndex((a) => usable(a) && parse(a.label).key === k);
         if (i >= 0) { choose(level, i); if (o.menu.items[i].sub) step(1); }
       }
     }, true);
   }
 
   return {
-    install, close, BAR_H,
-    dump: () => open.map((o) => ({ sel: o.sel, items: o.menu.items.map((a) => (a.sep ? '-' : { ...parse(a.label), enabled: a.enabled, checked: a.checked, sub: !!a.sub })) })),
+    install, close, popupList, BAR_H,
+    dump: () => open.map((o) => ({ sel: o.sel, items: o.menu.items.map((a) => (a.sep ? '-' : { ...show1(a), enabled: a.enabled, checked: a.checked, sub: !!a.sub })) })),
     api: {
       menubarCreate: barCreate,
       menubarAdd(bar, id) { bar.menus.push({ id, enabled: true }); menu(id).cb.bar = bar; renderBar(bar); },

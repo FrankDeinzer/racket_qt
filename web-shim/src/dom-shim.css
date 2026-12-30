@@ -74,3 +74,41 @@ button.shim-button:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -
 .shim-tab-close { flex: none; width: 16px; margin: 0 -5px 0 6px; line-height: 16px; text-align: center; border-radius: 3px; color: #5c636e; }
 .shim-tab-close:hover { background: #c33; color: #fff; }
 .shim-tabcontent::after { content: ""; position: absolute; inset: 0; border: 1px solid #b9bfc9; pointer-events: none; z-index: 1; }
+
+/* check box, radio box */
+.shim-checkbox, .shim-radio { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 2px; border: 0; background: none; color: inherit; font: inherit; line-height: 16px; white-space: pre; text-align: left; }
+.shim-check-mark, .shim-radio-mark { flex: none; box-sizing: border-box; width: 14px; height: 14px; border: 1px solid #7d8591; border-radius: 3px; background: #fff; display: flex; align-items: center; justify-content: center; }
+.shim-radio-mark { border-radius: 50%; }
+[aria-checked="true"] > .shim-check-mark { background: #2f6fd0; border-color: #2f6fd0; }
+[aria-checked="true"] > .shim-check-mark::after { content: ""; width: 3px; height: 7px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+[aria-checked="true"] > .shim-radio-mark { border: 4px solid #2f6fd0; }
+.shim-checkbox:focus-visible, .shim-radio:focus-visible, .shim-choice:focus-visible, .shim-slider:focus-visible, .shim-listbox:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -2px; }
+.shim-radio:disabled { opacity: .5; }
+.shim-radiobox { display: flex; flex-direction: column; justify-content: flex-start; padding: 4px 0 4px 3px; overflow: hidden; }
+.shim-radiobox.shim-row { flex-direction: row; gap: 6px; }
+
+/* choice */
+.shim-choice { display: flex; align-items: center; min-height: 26px; padding: 0 6px 0 10px; border: 1px solid #9aa1ac; border-radius: 4px; background: #fff; cursor: default; }
+.shim-choice-text { flex: 1; display: grid; min-width: 24px; overflow: hidden; }
+.shim-choice-text > span { grid-area: 1 / 1; white-space: pre; line-height: 16px; } .shim-choice-text > [aria-hidden] { visibility: hidden; }
+.shim-choice-arrow { flex: none; margin-left: 8px; color: #5c636e; }
+
+/* slider */
+.shim-slider { touch-action: none; } .shim-slider.shim-horizontal { min-width: 84px; min-height: 24px; } .shim-slider.shim-vertical { min-width: 24px; min-height: 84px; }
+.shim-slider-track, .shim-slider-knob { position: absolute; box-sizing: border-box; border: 1px solid #9aa1ac; background: #dfe2e7; }
+.shim-slider-track { border-radius: 3px; }
+.shim-horizontal > .shim-slider-track { left: 4px; right: 4px; top: 50%; height: 6px; margin-top: -3px; } .shim-vertical > .shim-slider-track { top: 4px; bottom: 4px; left: 50%; width: 6px; margin-left: -3px; }
+.shim-slider-knob { width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+.shim-horizontal > .shim-slider-knob { top: 50%; margin-top: -9px; } .shim-vertical > .shim-slider-knob { left: 50%; margin-left: -9px; }
+
+/* list box; the row height is ROW in dom-lists.js */
+.shim-listbox { border: 1px solid #9aa1ac; background: #fff; overflow: auto; }
+.shim-row-item { min-height: 18px; line-height: 18px; padding: 0 5px; white-space: pre; width: max-content; min-width: 100%; box-sizing: border-box; cursor: default; }
+.shim-row-item[aria-selected="true"] { background: #2f6fd0; color: #fff; }
+.shim-listbox:focus-visible > .shim-current { outline: 1px dotted #1b1d21; outline-offset: -1px; }
+
+/* group box: 5 px margins, 20 px at the top with a title (shim_group_panel_get_content_margins) */
+.shim-group { overflow: hidden; } .shim-groupcontent { overflow: hidden; }
+.shim-group::before { content: ""; position: absolute; inset: 0; border: 1px solid #b9bfc9; border-radius: 4px; pointer-events: none; }
+.shim-group:has(> .shim-group-title:not([hidden]))::before { top: 8px; }
+.shim-group-title { position: absolute; left: 8px; top: 0; padding: 0 4px; line-height: 16px; white-space: pre; background: #f3f4f6; }
