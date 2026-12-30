@@ -19,7 +19,7 @@ Details: `docs/2026-12-30_report-web-macos.md`, `docs/HACKING.md` §87, Plan `do
 - **Browser-Version auf Racket 9.4 umgestellt** (Report Phase 9, HACKING §87 „Racket 9.4“): gui-Branch `qt-backend-9.4`, Fork-Branch `qt-wasm-9.4`, beide nur lokal. DOM-Build `web-shim/build/dom-94`, Qt-Vergleichsbuild `qt-shim/build/wasm-94`.
   Neu im Image: `htdp-lib`, `plot`. Alle DOM-Tests grün. Dabei gefunden: **jedes JPEG lässt das 9.3-Image abstürzen, auch die Prüfungsversion**; in 9.4 behoben. Windows und Linux bleiben auf 9.3 und `qt-backend`; der gui-Zeiger auf `main` darf deshalb nicht auf `qt-backend-9.4` rücken (Entscheidung offen, Report Phase 9). 
 - **Paketliste mit zwei Profilen** (`web-shim/packages.rktd`: `pruefung`, `lehre`; Bedienung HACKING §87 „Paketliste“). Inhalt von `pruefung` vorläufig, Bestätigung durch den Nutzer offen.
-- **Emscripten 5.0.5 und Qt 6.12.1:** `web-shim/build/dom-94-em5-{pruefung,lehre}`, `qt-shim/build/wasm-94-qt612` (Report Phase 11). Tests grün, Tempo wie mit 4.0.7. Offen: SEB, Safari, Windows, die Bereiche „Abgabe“ und „Doku“ der Prüfungsseite mit Qt 6.12.1.
+- **Emscripten 5.0.5 und Qt 6.12.1:** `web-shim/build/dom-94-em5-{pruefung,lehre}`, `qt-shim/build/wasm-94-qt612` (Report Phase 11). Tests grün, Tempo wie mit 4.0.7. Offen: SEB, Safari, Windows, der Bereich „Doku“ der Prüfungsseite mit Qt 6.12.1.
 - **Achtung, dieser Mac:** Racket ist jetzt 9.4, die Verknüpfung von `gui-lib` auf den Fork fehlt (nur Desktop-`PLT_QT` betroffen).
 
 ---
