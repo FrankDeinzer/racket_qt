@@ -23,7 +23,7 @@ export async function run(t) {
 
   await key('f', cmd); await t.sleep(900); await paste('send'); await t.sleep(700);
   const labels = await t.js(`[...document.querySelectorAll('.shim-label')].filter((e) => e.offsetParent && /Match|\\/[0-9]/.test(e.textContent)).map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, r.top, r.bottom]; })`);
-  t.check('find bar counts, texts do not overlap', labels.length === 2 && /1$/.test(labels[0][0]) && labels[0][2] <= labels[1][1] + 1, labels);
+  t.check('find bar counts, texts do not overlap', labels.length === 2 && /1$/.test(labels[0][0]) && labels[0][2] <= labels[1][1] && labels.every(([, top, bottom]) => bottom - top >= 10), labels);
 
   await t.clickAt(500, 330); await key('r', cmd);
   t.check('program window', !!(await t.until(async () => (await windows()).some((w) => w.title === 'Mine'), 20000)));

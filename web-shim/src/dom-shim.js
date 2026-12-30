@@ -102,7 +102,7 @@ const DomShim = (() => {
     const r = c.getBoundingClientRect();
     c.remove();
     if (get(id).kind === 'menubar') return [Math.ceil(r.width), barHeight(get(id))];
-    return [Math.ceil(r.width), Math.ceil(r.height)];
+    return [Math.max(1, Math.ceil(r.width)), Math.ceil(r.height)];       // wx/qt ignores a hint with a 0 in it, also the height of an empty label
   }
 
   function remove(id) {

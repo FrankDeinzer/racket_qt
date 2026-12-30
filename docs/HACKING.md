@@ -9606,10 +9606,14 @@ node qt-shim/wasm/tools/serve.mjs web-shim/build/dom 8099                       
 - `measureUserAgentSpecificMemory` zählt den geteilten Heap offenbar je Thread, RSS ist aussagekräftiger.
 
 **DrRacket.** `http://localhost:8099/index.html?prog=drracket-main.rkt&max` startet das echte DrRacket (`max`: Hauptfenster füllt die Seite). Weitere Dateien: `dom-controls.js` (gauge, Tabs),
-`dom-lists.js` (check/radio/choice/slider/list/group), `dom-files.js` (Dateidialog). Weitere Tests: `controls`, `lists`, `files`, `drracket`, `drracket-tools`. 152 von 210 Funktionen echt, der Rest meldet `STUB <name>`.
+`dom-lists.js` (check/radio/choice/slider/group), `dom-listbox.js` (Listen, auch mit Spalten), `dom-files.js` (Dateidialog), `dom-print.js` (Drucken). Weitere Tests: `controls`, `lists`, `table`, `files`, `extras`, `drracket`,
+`drracket-tools`, `drracket-more`. Alle 210 Funktionen sind definiert; bewusst wirkungslos sind OpenGL, `shim_cursor_set_pos` und X11 (Ende von `dom_shim.cpp`). Neue Funktionen in `shim.cpp` erscheinen als `STUB <name>`.
 - Ein Stub, auf dessen Antwort Racket wartet, blockiert dauerhaft (Dateidialog: Hauptfenster gesperrt). Neue `*_dialog_*`-Stubs müssen mindestens „abgebrochen“ melden.
 - Container mit fremdem Inhalt (`tab-panel%`) dürfen Tasten und Fokus nur für die eigene Leiste melden (`inner`/`owns`), sonst kommt jede Taste doppelt an.
 - Racket bestätigt eine vom Shim gemeldete Fenstergröße mit einem eigenen Aufruf. Beim Maximieren darf das nicht als neue Normalgröße gelten.
-- Ein leeres Label braucht eine Zeilenhöhe, sonst überlagern sich Texte (Suchleiste).
+- Ein leeres Label braucht eine Zeilenhöhe **und** mindestens Breite 1: `seed-size-from-native-hint` verwirft einen Hinweis mit einer 0 darin ganz (Suchleiste).
+- Handles müssen über alle Arten hinweg eindeutig sein: `gen-proxies.py` gibt beim Löschen eines Druckers alle Callbacks frei, die unter seiner Nummer registriert sind, auch die eines Fensters.
+- **Druck auf 24 %:** `wx/qt/printer-dc.rkt` skaliert nur, wenn das Programm die Transformation anfasst (nicht behoben). Umgehung im Programm: `(send dc set-initial-matrix '#(1.0 0.0 0.0 1.0 0.0 0.0))` nach `start-page`.
+- **DrRacket, zweite Datei öffnen:** oft „Internal Error“ (`hash-lang-last-location … invariant broken`), auch mit Qt-WASM. Ursache offen: `dynamic-require` in `call-irl-proc` (`insulated-read-language.rkt`) findet eine Bindung nicht.
 
 **Offener Fehler in `wx/qt/canvas.rkt` (alle Plattformen).** Beim Loslassen kehrt `mouse-cb` alle drei Tastenzustände um, `left-up` meldet daher Mitte und Rechts als gedrückt. Mit Qt-WASM bestätigt, Fix offen.

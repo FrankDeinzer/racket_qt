@@ -1,6 +1,6 @@
 # Report 2026-12-30 (macOS): Spike DOM-Shim
 
-Zu `docs/2026-12-30_prompt.md`. Stand: **alle Phasen umgesetzt, danach auf DrRacket erweitert (Phase 6): das echte DrRacket läuft ohne Qt im Browser.** Tastatur vom Nutzer von Hand bestätigt; offen sind Safari, SEB und Windows.
+Zu `docs/2026-12-30_prompt.md`. Stand: **alle Phasen umgesetzt, danach auf DrRacket erweitert (Phasen 6 und 7): das echte DrRacket läuft ohne Qt im Browser.** Tastatur vom Nutzer von Hand bestätigt; offen sind Safari, SEB und Windows.
 
 ## Sync
 Vorher per Fast-Forward aktualisiert: Umbrella `b00b0fc` → `35a3f98`, gui `68746adc` → `64a1e7ef`. `draw` und `racket-wasm-backend` waren aktuell.
@@ -183,13 +183,46 @@ Gegenproben: sechs Fehler eingebaut, alle erkannt; zwei davon erst nach geschär
 **Unterschied zur Qt-Version:** Nach dem Start steht der Cursor in der REPL statt im Editor. DrRacket verlangt das selbst (`main.rkt`, `make-basic`: letzter Fokuswunsch ist das Interactions-Fenster); unter Qt-WASM
 landet er trotzdem im Editor. Wer das alte Verhalten will, setzt den Fokus in `drracket-main.rkt`.
 
-**Fehlt noch (58 Stubs):** Listen mit mehreren Spalten (24, z. B. Package Manager), Drucken (11), `'gl`-Canvas (8), Bilder in der Zwischenablage, Dateien ins Fenster ziehen, Signalton. `2htdp/*` fehlt im Image, nicht im Shim.
+Stand am Ende von Phase 6: 58 Stubs. Sie sind in Phase 7 erledigt.
+
+## Phase 7 — der Rest
+
+Alle 210 Funktionen sind definiert, kein Lauf meldet mehr einen Stub.
+
+**Neu:** Listen mit mehreren Spalten (`dom-listbox.js`: Titel anklicken, Spaltenbreite ziehen, Spalten umsortieren), Drucken und Seiteneinrichtung (`dom-print.js`), Bilder in der Zwischenablage in beide Richtungen,
+Dateien ins Fenster ziehen (landen unter `/dropped`), Signalton.
+
+**Bewusst ohne Wirkung:** OpenGL (im Image gibt es keine GL-Bibliothek, die zeichnen könnte; ein `'gl`-Canvas bleibt ein normales Canvas, `get-gl-context` liefert `#f`), Mauszeiger versetzen (kann eine Webseite nicht), X11-Funktionen.
+
+| Test | Ergebnis |
+|---|---|
+| `table` (Listen mit Spalten) | 29 PASS |
+| `extras` (Drucken, Zwischenablage, Ablegen, Ton, `'gl`) | 30 PASS |
+| `drracket-more` (Ersetzen, F1, Check-Syntax-Tooltip und -Kontextmenü, Debugger-Schritte, Drucken, Package Manager) | 13 PASS |
+| alle früheren Tests | weiter grün |
+
+Gegenproben: sechs Fehler eingebaut, alle erkannt; einer erst nach geschärftem Test.
+
+**Entscheidungen**
+- Der Druckdialog ist der des Browsers. Der Shim nimmt Rackets Anfrage sofort an, sammelt die Seiten als PNG und druckt sie aus einem unsichtbaren `iframe`. Dass daraus die richtige Zahl Blätter in der richtigen Größe wird, ist über
+  eine PDF-Ausgabe von Chrome geprüft; der echte Druckdialog nicht.
+- Eine Datei, die neben ein Ziel fällt, tut nichts. Ohne Abfangen würde der Browser die Seite verlassen, und alles Ungespeicherte wäre weg.
+
+**Im Shim gefundene Fehler:** Drucker und Fenster hatten gleiche Nummern, die Proxy-Schicht gab beim Löschen eines Druckers deshalb die Callbacks eines Fensters frei (Absturz). „0 Matches“ in der Suchleiste überlagerte sich weiterhin,
+weil `wx/qt` einen Größenhinweis mit Breite 0 ganz verwirft. Beides behoben und durch Tests abgedeckt.
+
+**Nicht im Shim, nicht behoben:**
+- **Ausdrucke sind auf 24 % verkleinert** (`wx/qt/printer-dc.rkt`): `init-cr-matrix` mit der Skalierung auf 300 dpi läuft nur, wenn das Programm die Transformation anfasst. Der Fix ist ein einmaliges `cairo_scale` vor dem Abspielen einer Seite.
+  Dem Code nach trifft das auch den Desktop, dort nicht nachgemessen. gui-Submodul nach Plan unverändert, das Image müsste neu gebaut werden.
+- **Zweite Datei öffnen führt in DrRacket oft zu „Internal Error“** (`hash-lang-last-location … invariant broken`, `dynamic-require: name's binding is missing`), ohne Debugger wie mit. **Qt-WASM verhält sich genauso** (2 von 2 Läufen, nach einem
+  Debugger-Lauf 2 von 4). Die Datei öffnet sich trotzdem. Betrifft damit auch die Prüfungsversion. Ursache offen.
+- Der Dialog „Choose Language“ hat in diesem DrRacket keinen Menüpunkt und ist deshalb ungeprüft.
 
 ## Bewertung
 
 - **Der Ansatz trägt**, jetzt am echten DrRacket belegt und ohne Eingriff in Racket.
 - **Gleichauf mit Qt-WASM** bei Tippen, Zeichnen und Leerlauf (Phase 2). **Besser:** `.wasm` 32,7 statt 45,6 MB, kein Qt-Kit im Build, Oberfläche als prüfbare DOM-Elemente.
-- **Noch unbelegt:** Safari/WebKit, SEB, Firefox, Windows. Die nächste Prüfung läuft deshalb mit Qt-WASM.
+- **Noch unbelegt:** Safari/WebKit, SEB, Windows; Firefox bisher nur nach Augenschein. Die nächste Prüfung läuft deshalb mit Qt-WASM.
 - **Empfehlung:** DrRacket mit dem DOM-Shim im SEB ausprobieren. Klappt das, `wx/web` als eigenes Backend anlegen und die Qt-Sonderfälle dort weglassen.
 
 ## Befunde nebenbei

@@ -12,8 +12,9 @@ Details: `docs/2026-12-30_report-web-macos.md`, `docs/HACKING.md` §87, Plan `do
 - **Sync:** Umbrella -> `35a3f98`, gui -> `64a1e7ef` (Fast-Forward). gui, draw und Fork unverändert.
 - **Neu: `web-shim/`** ersetzt nur die `shim_*`-Funktionen durch DOM, `wx/qt` läuft unverändert: Fenster, Editor, Tastatur, Zwischenablage, Menüs, modale Dialoge.
 - **Gates 0–2 und 4 bestanden, Tastatur vom Nutzer von Hand bestätigt.** `.wasm` 32,7 statt 45,6 MB; `on-char` 3–4 ms und Leerlauf 2,3 % wie Qt-WASM.
-- **Danach: das echte DrRacket läuft ohne Qt im Browser** (`?prog=drracket-main.rkt&max`), 152 von 210 Funktionen: Run, REPL, Tabs, Einstellungen, Dateidialog, Check Syntax, Macro Stepper.
-- **Offen:** Test in Safari, SEB, Firefox, Windows; Entscheidung über `wx/web`; Listen mit mehreren Spalten, Drucken, GL; Fehler in `wx/qt/canvas.rkt` (Tastenzustände beim Loslassen der Maus).
+- **Danach: das echte DrRacket läuft ohne Qt im Browser** (`?prog=drracket-main.rkt&max`), alle 210 Funktionen definiert (OpenGL bewusst ohne Wirkung): Run, REPL, Tabs, Einstellungen, Dateidialog, Check Syntax, Macro Stepper, Debugger, Package Manager, Drucken.
+- **Offen:** Test in Safari, SEB, Windows; Entscheidung über `wx/web`. Fehler in Racket: `wx/qt/printer-dc.rkt` druckt auf 24 % verkleinert, `wx/qt/canvas.rkt` Tastenzustände beim Loslassen der Maus,
+  zweite Datei öffnen führt oft zu „Internal Error“ (auch in der Prüfungsversion mit Qt).
 - **Achtung, dieser Mac:** Racket ist jetzt 9.4, die Verknüpfung von `gui-lib` auf den Fork fehlt (nur Desktop-`PLT_QT` betroffen).
 
 ---

@@ -55,6 +55,8 @@ export async function run(t) {
   await expect('putting a picture removes the text', button('Put pic'), 'VAL put ("")');
   await expect('picture comes back unchanged', button('Get pic'), 'VAL pic ((4 2 #t))');
   await expect('text removes the picture', button('Put text'), 'VAL text ("words" #f)');
+  await expect('a picture replaces the text', button('Put pic'), 'VAL put ("")');
+  await button('Put text')(); await t.sleep(300);
   await t.js(`document.querySelector('.shim-editor, .shim-keys').focus()`);
   const paste = (body) => t.js(`(async () => { const d = new DataTransfer(); ${body}; document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); })()`);
   await expect('pasting a picture from outside inserts it', () => paste(`const c = document.createElement('canvas'); c.width = 3; c.height = 2; const x = c.getContext('2d'); x.fillStyle = 'red'; x.fillRect(0, 0, 3, 2); x.fillStyle = 'blue'; x.fillRect(2, 1, 1, 1);
