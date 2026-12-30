@@ -9640,6 +9640,7 @@ cmake --build web-shim/build/dom-94-em5-pruefung         # Web-Version; Qt: cmak
 ```
 **Neues Paket in die Liste aufnehmen:** Zeile ergänzen, Programm in `web-shim/test/drracket-packages.mjs` ergänzen (der Test verlangt es), dann einmal den Paket-Build (9 min) und wie oben weiter:
 ```bash
+source ~/emsdk-5.0.5/emsdk_env.sh
 cd third_party/racket-wasm-backend && racket build/main.rkt app ../../qt-shim/wasm/app --dest <app> --racket <racket 9.4> --scheme $PWD/.work/racket/racket/src/ChezScheme/tarm64osx/bin/tarm64osx/scheme; cd ../..
 python3 -I qt-shim/wasm/tools/unpack-share.py <app>/share.data.js <app>/share.data $PWD/qt-shim/build/share-94-all        # absoluter Pfad, sonst „path escapes the output directory“
 ```
@@ -9673,12 +9674,14 @@ emcmake cmake -S web-shim -B web-shim/build/dom-94-em5-pruefung -G Ninja -DCMAKE
 ~/Qt/6.12.1/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B qt-shim/build/wasm-94-qt612 -G Ninja -DCMAKE_MAKE_PROGRAM=$(command -v ninja) -DQT_HOST_PATH=$HOME/Qt/6.12.1/macos \
   -DCMAKE_BUILD_TYPE=Release -DRACKET_SHARE_DIR=$PWD/web-shim/build/image-94-em5-pruefung/tree -DRACKET_QT_MAIN=$PWD/qt-shim/wasm/test/drracket-main.rkt && cmake --build qt-shim/build/wasm-94-qt612
 ( cd qt-shim/build/wasm-94-qt612 && sed 's/const instance = await qtLoad/const instance = globalThis.Module = await qtLoad/' racketqt_wasm.html > index.html )   # nur für den Test
-node web-shim/tools/drive.mjs qt-shim/build/wasm-94-qt612 qt-shim/wasm/test/drracket-qt.mjs <ausgabe>    # Tippen, Run, Menü, Kopieren/Einfügen, zweite Datei, PDF
+node web-shim/tools/drive.mjs qt-shim/build/wasm-94-qt612 qt-shim/wasm/test/drracket-qt.mjs <ausgabe>    # Tippen, Run, Kopieren/Einfügen, zweite Datei über das Menü, PDF
+PORT=8124 qt-shim/wasm/tools/start-exam-host.sh qt-shim/build/wasm-94-qt612    # Prüfungsseite von Hand; Build-Verzeichnis immer angeben
 ```
+Prüfungsseite automatisch: `qt-shim/wasm/test/exam-host.mjs` (Kopieren zwischen „Racket“ und „Abgabe“), Verzeichnis mit `exam-host.html` als `index.html`.
 - **Boot-Dateien und C-Objekte gehören zusammen.** `*-pbchunk.boot` unterscheiden sich von Bau zu Bau. Nach jedem Neubau der Laufzeit `make-image.rkt` neu laufen lassen; `web-shim/CMakeLists.txt` bricht sonst mit einer Meldung ab. Die Qt-Version nimmt Boot-Dateien und `collects` direkt aus dem Fork.
 - **Laufzeit neu bauen** (etwa 11 min): `racket build/main.rkt app apps/node-repl …` wie in §85.4. Ohne Netz endet der Lauf nach dem fertigen Laufzeit-Bau mit einem Fehler beim Paketkatalog; das stört nicht, der Paketsatz ist Bytecode und hängt nicht von Emscripten ab.
 - **Kein Zwischenstand kennt die Emscripten-Version.** Beim Wechsel in `.work/racket` `racket/src/build`, `racket/src/build-*-em`, `racket/src/pkgconfig-em` sowie `.work/runtime-cache` und `.work/app-payload-cache` wegräumen. `sdk-cache`, `pkg-catalog`, `consume-work` und die Quellarchive in `.wasm-cache` bleiben. Nur Qt prüft die Version.
-- **Stand 4.0.7** liegt vollständig in `.work/racket-9.4-em407` (dazu `.work/em407` mit den alten Caches). Zurück: Verzeichnis an den Platz von `.work/racket` legen (absolute Pfade in den `.pc`-Dateien). Die Builds `dom-94`, `dom-94-pruefung`, `dom-94-lehre` und `wasm-94` gehören dazu und dürfen nicht mit dem jetzigen `.work/racket` neu gebaut werden.
+- **Stand 4.0.7** liegt vollständig in `.work/racket-9.4-em407` (dazu `.work/em407` mit den alten Caches). Zurück: Verzeichnis an den Platz von `.work/racket` legen (absolute Pfade in den `.pc`-Dateien), `runtime-cache` und `app-payload-cache` aus `.work/em407` nach `.work` zurücklegen und `git checkout f579731 -- wasm-deps/deps/glib.sh` im Fork, sonst wird glib ohne die `ppoll`-Umgehung neu gebaut und der Link scheitert. Nicht ausprobiert. Die Builds `dom-94`, `dom-94-pruefung`, `dom-94-lehre` und `wasm-94` gehören dazu und dürfen nicht mit dem jetzigen `.work/racket` neu gebaut werden.
 - **Eingabe kurz nach dem Laden geht unter Last verloren** (unabhängig von der Version): Tests mit vielen Programmen parallel nur werten, wenn sie allein auch scheitern.
 
 **Fallen beim Umstieg auf Racket 9.4**
