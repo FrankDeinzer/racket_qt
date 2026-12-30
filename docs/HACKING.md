@@ -9652,7 +9652,7 @@ python3 -I qt-shim/wasm/tools/unpack-share.py <app>/share.data.js <app>/share.da
 
 ### Racket 9.4 (macOS, 2026-12-30)
 
-Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wasm-9.4`. `qt-backend` und `qt-wasm` bleiben auf 9.3, Windows und Linux arbeiten weiter damit. **Der gui-Zeiger auf `main` darf nicht auf `qt-backend-9.4` rücken, solange diese Rechner Racket 9.3 haben:** ihre `gui-lib` ist auf `third_party/gui` verknüpft, der nächste Pull gäbe ihnen `gui-lib` 1.81 auf Racket 9.3. `third_party/draw` wird nicht gebraucht: das Image nimmt
+Branches: gui `qt-backend-9.4` (Merge von `cbcc891f`, konfliktfrei), Fork `qt-wasm-9.4`. `qt-backend` und `qt-wasm` bleiben auf 9.3, Windows und Linux arbeiten weiter damit. **Der gui-Zeiger auf `main` darf nicht auf `qt-backend-9.4` rücken, solange diese Rechner Racket 9.3 haben:** ihre `gui-lib` ist auf `third_party/gui` verknüpft, der nächste Pull gäbe ihnen `gui-lib` 1.81 auf Racket 9.3. Der Umstieg beider Rechner ist beschlossen, Ablauf: `docs/2026-12-30_prompt-2.md`. `third_party/draw` wird nicht gebraucht: das Image nimmt
 `draw-lib` aus dem Release-Katalog plus `package-patches/draw-lib`. Einzelheiten zum Fork: `build-wasm.md`, letzter Abschnitt.
 
 **Ablauf ohne Netz-Klone** (Quelltag `v9.4` muss in `.work/racket` liegen):
