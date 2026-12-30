@@ -122,6 +122,11 @@ if(RACKET_SHARE_DIR)
   if(EXISTS "${RACKET_SHARE_DIR}/pkgs")
     list(APPEND RACKET_PRELOADS "${RACKET_SHARE_DIR}/pkgs@/pkgs")
   endif()
+  # A tree from web-shim/tools/make-image.rkt (one profile of web-shim/packages.rktd) says what it contains.
+  if(EXISTS "${RACKET_SHARE_DIR}/profile.json")
+    list(APPEND RACKET_PRELOADS "${RACKET_SHARE_DIR}/profile.json@/profile.json")
+    set_property(TARGET racketqt_wasm APPEND PROPERTY LINK_DEPENDS "${RACKET_SHARE_DIR}/profile.json")
+  endif()
 endif()
 
 set(RACKET_QT_MAIN "${CMAKE_CURRENT_LIST_DIR}/test/ffi-smoke.rkt" CACHE FILEPATH "Racket program preloaded as /app/main.rkt")
