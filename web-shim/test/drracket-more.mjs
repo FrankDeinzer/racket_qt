@@ -1,5 +1,5 @@
 // More of DrRacket: replace all, debugger steps, Check Syntax tooltip and context menu, documentation, printing, Package Manager.
-// Not here: opening a second file. That sometimes fails inside DrRacket itself, with Qt as well (HACKING §87); extras.mjs tests dropped files.
+// Opening more files: drracket-tabs.mjs.
 export const prog = 'drracket-main.rkt', query = '&max';
 
 export async function run(t) {

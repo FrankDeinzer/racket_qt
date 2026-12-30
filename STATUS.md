@@ -13,8 +13,9 @@ Details: `docs/2026-12-30_report-web-macos.md`, `docs/HACKING.md` §87, Plan `do
 - **Neu: `web-shim/`** ersetzt nur die `shim_*`-Funktionen durch DOM, `wx/qt` läuft unverändert: Fenster, Editor, Tastatur, Zwischenablage, Menüs, modale Dialoge.
 - **Gates 0–2 und 4 bestanden, Tastatur vom Nutzer von Hand bestätigt.** `.wasm` 32,7 statt 45,6 MB; `on-char` 3–4 ms und Leerlauf 2,3 % wie Qt-WASM.
 - **Danach: das echte DrRacket läuft ohne Qt im Browser** (`?prog=drracket-main.rkt&max`), alle 210 Funktionen definiert (OpenGL bewusst ohne Wirkung): Run, REPL, Tabs, Einstellungen, Dateidialog, Check Syntax, Macro Stepper, Debugger, Package Manager, Drucken.
-- **Offen:** Test in Safari, SEB, Windows; Entscheidung über `wx/web`. Fehler in Racket: `wx/qt/printer-dc.rkt` druckt auf 24 % verkleinert, `wx/qt/canvas.rkt` Tastenzustände beim Loslassen der Maus,
-  zweite Datei öffnen führt oft zu „Internal Error“ (auch in der Prüfungsversion mit Qt).
+- **Offen:** Test in Safari, SEB, Windows; Entscheidung über `wx/web`. Fehler in Racket: `wx/qt/canvas.rkt` Tastenzustände beim Loslassen der Maus.
+- **Behoben (lokal committet, neues Image `web-shim/build/image-fix`, DOM-Build `web-shim/build/dom-fix`):** Druck auf 24 % und ohne Text (`wx/qt/printer-dc.rkt`), „Internal Error“ beim Öffnen einer zweiten Datei
+  (Patch für `drracket-core-lib`). Die Prüfungsversion hat beide Fehler noch. Submodul-Zeiger noch nicht nachgezogen (erst nach dem Push der Submodule).
 - **Achtung, dieser Mac:** Racket ist jetzt 9.4, die Verknüpfung von `gui-lib` auf den Fork fehlt (nur Desktop-`PLT_QT` betroffen).
 
 ---

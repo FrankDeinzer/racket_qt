@@ -610,7 +610,7 @@ nummerierte §-Abschnitte (unten referenziert — dort nachschlagen für Details
   (~210 MB), überspringbar mit `git submodule update --init third_party/gui third_party/draw`.
 
 - **DOM-Shim (Browser ohne Qt), 2026-12-30, macOS** (`docs/2026-12-30_report-web-macos.md`, `docs/HACKING.md` §87): `web-shim/` ersetzt die `shim_*`-Funktionen durch DOM (alle 210 definiert, OpenGL bewusst ohne Wirkung), `wx/qt` unverändert.
-  Das echte DrRacket läuft damit in Chrome (auch Debugger, Drucken, Package Manager); Firefox laut Nutzer gut. Offen: Safari, SEB, Windows; Entscheidung über `wx/web`; `wx/qt/printer-dc.rkt` druckt auf 24 % verkleinert (Racket-Logik, plattformunabhängig nachgestellt, nicht behoben; §87).
+  Das echte DrRacket läuft damit in Chrome (auch Debugger, Drucken, Package Manager); Firefox laut Nutzer gut. Offen: Safari, SEB, Windows; Entscheidung über `wx/web`; behoben, aber noch nicht in der Prüfungsversion: Druck auf 24 % (`wx/qt/printer-dc.rkt`, betrifft auch den Desktop-Code) und DrRackets „Internal Error“ beim Öffnen einer zweiten Datei (`package-patches/drracket-core-lib`), §87. Voller Image-Neubau braucht Racket 9.3 auf dem Host und das Qt-WASM-Kit 6.11.2 (beide auf dem Mac nicht mehr da).
   Prüfungen laufen weiter mit Qt-WASM. Windows/Linux: kein Shim-Rebuild nötig. **Dieser Mac hat seit Ende 2026 Racket 9.4 ohne Verknüpfung auf den Fork** (Desktop-`PLT_QT` dort nicht nutzbar, bis neu verknüpft).
 
 ### Reklassifiziert (kein Produktbefund)

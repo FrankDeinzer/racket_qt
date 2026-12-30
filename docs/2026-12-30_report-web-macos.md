@@ -221,6 +221,29 @@ weil `wx/qt` einen Größenhinweis mit Breite 0 ganz verwirft. Beides behoben un
   wieder da und Run läuft (im DOM-Shim geprüft). Betrifft damit auch die Prüfungsversion. Ursache: Wettlauf zweier Threads in DrRacket beim Laden eines Moduls, Fix von einer Zeile erprobt, aber noch nicht eingebaut (HACKING §87).
 - Der Dialog „Choose Language“ hat in diesem DrRacket keinen Menüpunkt und ist deshalb ungeprüft.
 
+## Phase 8 — Druckmaßstab und „Internal Error“ behoben
+
+Beides sind Fehler in Racket-Code, vom Nutzer zur Korrektur freigegeben. Die Beschreibung am Ende von Phase 7 ist der Stand davor.
+
+| Fix | Ort | Commit (lokal) |
+|---|---|---|
+| Jede Seite wird vor der Wiedergabe auf 300 dpi skaliert | `third_party/gui`, `wx/qt/printer-dc.rkt` | `214fa137` |
+| `in-irl-namespace.rkt` ist geladen, bevor ein zweiter Thread den Namespace sieht | `third_party/racket-wasm-backend`, `package-patches/drracket-core-lib/` | `62009a2` |
+
+| Messung | altes Image | neues Image |
+|---|---|---|
+| `print` (3 Seiten mit Zeilennummern, farbigem Text und Bild; `set-scale`) | 6 FAIL | alles PASS, alle 101 Zeilen auf dem Papier |
+| `drracket-tabs` (20 Dateien, je ein neuer Tab), zwei Läufe | 11 und 4 Fehler | 0 und 0 |
+| Nachbau mit den Modulen aus dem Image, Fehler absichtlich provoziert | 439 von 734 | 0 von 760 |
+| Qt-WASM, zweite Datei öffnen | 4 von 4 Läufen mit Fehler | 0 von 4 |
+| alle früheren Tests | grün | grün (ein Zeitgrenzwert unter Last 6 statt 5 ms, ohne Last auf beiden Images 3–4 ms) |
+
+**Das Image ist nicht mit dem dokumentierten Weg (§85.4) gebaut.** Er braucht ein Racket 9.3 auf dem Mac, dort liegt nur noch 9.4. Stattdessen hat das Racket 9.3 aus dem Image selbst die zwei Module übersetzt (`web-shim/tools/compile-in-image.mjs`),
+und nur diese zwei `.zo` sind in einer Kopie des Baums ausgetauscht (`web-shim/build/image-fix/tree`). Gegenprobe: das unveränderte Druckmodul wird so 22 351 statt 22 381 Bytes groß, das ungekürzte DrRacket-Modul 112 100 statt 111 853.
+Der Patch in `package-patches/` ist gegen den Paketstand 9.3 auf Anwendbarkeit geprüft, aber noch durch keinen vollen Build gelaufen. Der DOM-Build liegt in `web-shim/build/dom-fix`.
+
+**Prüfungsversion** (`qt-shim/build/wasm-drracket`): unverändert (Prüfsumme vorher/nachher gleich), enthält beide Fehler weiterhin. Für Qt ist nur eine Kopie mit ausgetauschtem Datenpaket geprüft; neu linken geht auf diesem Mac nicht, das Qt-WASM-Kit 6.11.2 ist nicht mehr installiert.
+
 ## Bewertung
 
 - **Der Ansatz trägt**, jetzt am echten DrRacket belegt und ohne Eingriff in Racket.
