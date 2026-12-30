@@ -1,6 +1,6 @@
 # Report 2026-12-30 (macOS): Spike DOM-Shim
 
-Zu `docs/2026-12-30_prompt.md`. Stand: **alle Phasen umgesetzt, danach auf DrRacket erweitert (Phase 6): das echte DrRacket läuft ohne Qt im Browser.** Tastatur vom Nutzer von Hand bestätigt; offen sind Safari, SEB, Firefox und Windows.
+Zu `docs/2026-12-30_prompt.md`. Stand: **alle Phasen umgesetzt, danach auf DrRacket erweitert (Phase 6): das echte DrRacket läuft ohne Qt im Browser.** Tastatur vom Nutzer von Hand bestätigt; offen sind Safari, SEB und Windows.
 
 ## Sync
 Vorher per Fast-Forward aktualisiert: Umbrella `b00b0fc` → `35a3f98`, gui `68746adc` → `64a1e7ef`. `draw` und `racket-wasm-backend` waren aktuell.
@@ -98,7 +98,7 @@ Rad, Scrollbar, Fokus, exakte Pixel, Resize). Alle PASS, ebenso `phase1.mjs`.
 
 **Grenze:** Die Ereignisse sind nachgebildet, nach Spezifikation und bekanntem Browserverhalten, nicht an einer echten Tastatur aufgezeichnet. AltGr, Option und Akzenttasten gelten erst nach dem Handtest als belegt.
 
-**Handtest, erster Teil (Nutzer, 2026-12-30):** Tastatureingabe an echter Tastatur funktioniert laut Nutzer vollständig, auch `é` und `^`. Browser und System sind noch nachzutragen, weitere Umgebungen (Safari, SEB, Windows) offen.
+**Handtest, erster Teil (Nutzer, 2026-12-30):** Tastatureingabe an echter Tastatur funktioniert laut Nutzer vollständig, auch `é` und `^`. Browser und System sind noch nachzutragen, weitere Umgebungen (Safari, SEB, Windows) offen. Firefox: laut Nutzer sieht DrRacket gut aus (2026-12-30).
 
 **So funktioniert es**
 - Eindeutige Zeichen, Sondertasten und Kürzel kommen aus `keydown`. Was der Browser erst zusammensetzt (AltGr, Option, Akzenttasten, Eingabemethoden), kommt als fertiger Text aus dem versteckten `<textarea>`.
