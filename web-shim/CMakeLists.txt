@@ -21,6 +21,7 @@ foreach(f "${RC}/boot.o" "${RC}/wasm-deps/.wasm-deps-linkflags.txt" "${IMAGE_TRE
   endif()
 endforeach()
 # The compiled chunks in the boot files belong to the C code of the same build: a tree from another build crashes or misbehaves.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RC}/racket-pbchunk.boot" "${IMAGE_TREE}/racket.boot")   # check again when one of them changes
 execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files "${RC}/racket-pbchunk.boot" "${IMAGE_TREE}/racket.boot" RESULT_VARIABLE BOOT_DIFFERS OUTPUT_QUIET ERROR_QUIET)
 if(BOOT_DIFFERS)
   message(FATAL_ERROR "${IMAGE_TREE} comes from another Racket build than ${RC}: run tools/make-image.rkt again")
