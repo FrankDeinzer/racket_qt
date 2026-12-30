@@ -31,3 +31,13 @@ button.shim-button:hover { background: #eef3fb; }
 button.shim-button:active { background: #d5e2f6; }
 button.shim-button:focus-visible { outline: 2px solid #2f6fd0; outline-offset: -2px; }
 [aria-disabled="true"].shim-w:not(.shim-window) { opacity: .5; }
+
+.shim-canvas { overflow: hidden; }
+.shim-surface { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
+/* Invisible, but rendered: a display:none element cannot have the focus. */
+.shim-keys { position: absolute; left: 0; top: 0; width: 1px; height: 1em; padding: 0; border: 0; margin: 0; opacity: 0; resize: none; overflow: hidden; pointer-events: none; }
+.shim-scrollbar { background: #eceef1; touch-action: none; cursor: default; }
+.shim-vertical { width: 14px; } .shim-horizontal { height: 14px; }
+.shim-thumb { position: absolute; background: #aab1bc; border-radius: 5px; }
+.shim-vertical > .shim-thumb { left: 2px; right: 2px; } .shim-horizontal > .shim-thumb { top: 2px; bottom: 2px; }
+.shim-thumb:hover { background: #8a93a1; }

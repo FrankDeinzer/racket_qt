@@ -1,6 +1,8 @@
 // DOM implementation of the shim_* contract (docs/2026-12-30_prompt.md): runs on the browser main thread, reached from Racket
 // through the generated W_shim_* proxies. Everything not defined here is a logging stub (tools/gen-stubs.py).
 #include <cstdio>
+#include <string>
+#include <vector>
 #include <emscripten.h>
 #include "shim_types.h"
 
@@ -9,6 +11,9 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE void dom_call_0(void (*fn)(void*), void* ud) { fn(ud); }
 EMSCRIPTEN_KEEPALIVE void dom_call_1(void (*fn)(void*, int), void* ud, int a) { fn(ud, a); }
 EMSCRIPTEN_KEEPALIVE void dom_call_2(void (*fn)(void*, int, int), void* ud, int a, int b) { fn(ud, a, b); }
+EMSCRIPTEN_KEEPALIVE void dom_call_3(void (*fn)(void*, int, int, int), void* ud, int a, int b, int c) { fn(ud, a, b, c); }
+EMSCRIPTEN_KEEPALIVE void dom_call_4(void (*fn)(void*, int, int, int, int), void* ud, int a, int b, int c, int d) { fn(ud, a, b, c, d); }
+EMSCRIPTEN_KEEPALIVE void dom_call_5(void (*fn)(void*, int, int, int, int, int), void* ud, int a, int b, int c, int d, int e) { fn(ud, a, b, c, d, e); }
 }
 
 // A handle is the widget's number in dom-shim.js; 0 means failure, as with a null pointer.
@@ -97,5 +102,103 @@ void* shim_label_create(void* parent_widget, const char* text)
     return HANDLE(EM_ASM_INT({ return DomShim.labelCreate($0, UTF8ToString($1)); }, parent_widget, text));
 }
 void shim_label_set_text(void* label_ptr, const char* text) { EM_ASM({ DomShim.labelText($0, UTF8ToString($1)); }, label_ptr, text); }
+
+// ---- canvas ---------------------------------------------------------------------------------------------------------------
+void* shim_canvas_create(void* parent_widget, shim_callback_t expose_cb, void* ud)
+{
+    return HANDLE(EM_ASM_INT({ return DomShim.canvasCreate($0, $1, $2); }, parent_widget, expose_cb, ud));
+}
+void shim_canvas_destroy(void* canvas_ptr) { EM_ASM({ DomShim.remove($0); }, canvas_ptr); }
+void shim_canvas_set_mouse_cb(void* canvas_ptr, shim_mouse_cb_t cb, void* ud) { EM_ASM({ DomShim.setCb($0, 'mouse', $1, $2); }, canvas_ptr, cb, ud); }
+void shim_canvas_set_key_cb(void* canvas_ptr, shim_key_cb_t cb, void* ud) { EM_ASM({ DomShim.setCb($0, 'key', $1, $2); }, canvas_ptr, cb, ud); }
+void shim_canvas_set_focus_cb(void* canvas_ptr, shim_focus_cb_t cb, void* ud) { EM_ASM({ DomShim.watchFocus($0, $1, $2); }, canvas_ptr, cb, ud); }
+void shim_canvas_set_wheel_cb(void* canvas_ptr, shim_wheel_cb_t cb, void* ud) { EM_ASM({ DomShim.setCb($0, 'wheel', $1, $2); }, canvas_ptr, cb, ud); }
+void shim_widget_set_no_focus(void* widget) { EM_ASM({ DomShim.canvasPolicy($0, 'none'); }, widget); }
+void shim_widget_set_tab_focus(void* widget, int on) { EM_ASM({ DomShim.canvasPolicy($0, $1 ? 'tab' : 'click'); }, widget, on); }
+int shim_canvas_get_width(void* canvas_ptr) { return EM_ASM_INT({ return DomShim.width($0); }, canvas_ptr); }
+int shim_canvas_get_height(void* canvas_ptr) { return EM_ASM_INT({ return DomShim.height($0); }, canvas_ptr); }
+void shim_canvas_request_repaint(void* canvas_ptr) { EM_ASM({ DomShim.repaint($0); }, canvas_ptr); }
+
+// ImageData wants straight-alpha R,G,B,A bytes; `px` yields one premultiplied source pixel as 0xAARRGGBB.
+static uint32_t to_rgba(uint32_t p)
+{
+    uint32_t a = p >> 24, r = (p >> 16) & 0xFF, g = (p >> 8) & 0xFF, b = p & 0xFF;
+    if (a != 0 && a != 255) {
+        r = (r * 255 + a / 2) / a; g = (g * 255 + a / 2) / a; b = (b * 255 + a / 2) / a;
+        if (r > 255) r = 255;
+        if (g > 255) g = 255;
+        if (b > 255) b = 255;
+    }
+    return (a << 24) | (b << 16) | (g << 8) | r;   // little endian: R first in memory
+}
+static std::vector<uint32_t> rgba;   // main thread only
+static void hand_over(void* canvas_ptr, int w, int h, double t0)
+{
+    EM_ASM({ DomShim.blit($0, HEAPU8, $1 >>> 0, $2, $3, $4); }, canvas_ptr, rgba.data(), w, h, emscripten_get_now() - t0);
+}
+
+// Straight from a Cairo ARGB32 surface (native-endian, premultiplied); border = the 1 px frame of 'border canvases.
+void shim_canvas_blit_native(void*          canvas_ptr,
+                             const uint8_t* src,
+                             int w, int h, int stride, int opaque, int border)
+{
+    if (w <= 0 || h <= 0) return;
+    const double t0 = emscripten_get_now();
+    rgba.resize((size_t)w * h);
+    for (int y = 0; y < h; y++) {
+        const uint32_t* s = reinterpret_cast<const uint32_t*>(src + (ptrdiff_t)y * stride);
+        uint32_t*       d = rgba.data() + (size_t)y * w;
+        if (opaque) for (int x = 0; x < w; x++) d[x] = 0xFF000000u | ((s[x] & 0xFF) << 16) | (s[x] & 0xFF00) | ((s[x] >> 16) & 0xFF);
+        else        for (int x = 0; x < w; x++) d[x] = to_rgba(s[x]);
+    }
+    if (border) {
+        const uint32_t gray = 0xFF767676u;
+        for (int x = 0; x < w; x++) rgba[x] = rgba[(size_t)(h - 1) * w + x] = gray;
+        for (int y = 0; y < h; y++) rgba[(size_t)y * w] = rgba[(size_t)y * w + w - 1] = gray;
+    }
+    hand_over(canvas_ptr, w, h, t0);
+}
+
+// The general path: premultiplied A,R,G,B bytes.
+void shim_canvas_blit_argb(void*          canvas_ptr,
+                           const uint8_t* src,
+                           int w, int h, int stride)
+{
+    if (w <= 0 || h <= 0) return;
+    const double t0 = emscripten_get_now();
+    rgba.resize((size_t)w * h);
+    for (int y = 0; y < h; y++) {
+        const uint8_t* s = src + (ptrdiff_t)y * stride;
+        for (int x = 0; x < w; x++, s += 4)
+            rgba[(size_t)y * w + x] = to_rgba((uint32_t(s[0]) << 24) | (uint32_t(s[1]) << 16) | (uint32_t(s[2]) << 8) | s[3]);
+    }
+    hand_over(canvas_ptr, w, h, t0);
+}
+
+// ---- scrollbar ------------------------------------------------------------------------------------------------------------
+void* shim_scrollbar_create(void* parent_widget, int vertical, shim_callback_t changed_cb, void* ud)
+{
+    return HANDLE(EM_ASM_INT({ return DomShim.scrollbarCreate($0, $1, $2, $3); }, parent_widget, vertical, changed_cb, ud));
+}
+void shim_scrollbar_set_range(void* sb_ptr, int max, int page, int step) { EM_ASM({ DomShim.scrollRange($0, $1, $2, $3); }, sb_ptr, max, page, step); }
+void shim_scrollbar_set_value(void* sb_ptr, int v) { EM_ASM({ DomShim.scrollValue($0, $1); }, sb_ptr, v); }
+int shim_scrollbar_get_value(void* sb_ptr) { return EM_ASM_INT({ return DomShim.scrollGet($0); }, sb_ptr); }
+
+// ---- mouse ----------------------------------------------------------------------------------------------------------------
+void* shim_cursor_create_standard(const char* name) { return HANDLE(EM_ASM_INT({ return DomShim.cursorCreate(UTF8ToString($0)); }, name)); }
+void shim_widget_set_cursor(void* widget, void* cursor) { EM_ASM({ DomShim.cursorSet($0, $1); }, widget, cursor); }
+void shim_widget_unset_cursor(void* widget) { EM_ASM({ DomShim.cursorSet($0, -1); }, widget); }
+void shim_get_mouse_state(int* out_x, int* out_y, int* out_flags)
+{
+    *out_x = EM_ASM_INT({ return DomShim.pointerX(); });
+    *out_y = EM_ASM_INT({ return DomShim.pointerY(); });
+    *out_flags = EM_ASM_INT({ return DomShim.pointerFlags(); });
+}
+
+// ---- clipboard: Racket's own text; the bridge to the browser's clipboard events is phase 3 --------------------------------
+static std::string clip;
+void shim_clipboard_set_text(const char* utf8, int mode) { if (!mode) clip = utf8 ? utf8 : ""; }
+const char* shim_clipboard_get_text(int mode) { return mode ? "" : clip.c_str(); }
+int shim_clipboard_has_text(int mode) { return !mode && !clip.empty(); }
 
 }  // extern "C"

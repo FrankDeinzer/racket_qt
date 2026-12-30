@@ -10,7 +10,7 @@ const DomShim = (() => {
 
   /** @typedef {{fn:number, ud:number}} Cb  C function pointer (a generated trampoline) + user data */
   /** @typedef {{id:number, kind:string, el:HTMLElement, body:HTMLElement, parent:number, hidden:boolean, enabled:boolean,
-   *   cb:Object<string,Cb>, x:number, y:number, w:number, h:number, win?:any}} Widget */
+   *   cb:Object<string,Cb>, x:number, y:number, w:number, h:number, win?:any, cv?:any, sb?:any}} Widget */
   /** @type {Map<number, Widget>} */
   const widgets = new Map();
   let nextId = 1;
@@ -39,8 +39,11 @@ const DomShim = (() => {
     if (c) M['_dom_call_' + ints.length](c.fn, c.ud, ...ints);
   };
 
-  // Qt's convention, which wx/qt expects: on a Mac, Cmd is Control and the Ctrl key is Meta.
-  const mods = (e) => (e.shiftKey ? 1 : 0) | ((isMac ? e.metaKey : e.ctrlKey) ? 2 : 0) | (e.altKey ? 4 : 0) | ((isMac ? e.ctrlKey : e.metaKey) ? 8 : 0);
+  const mods = (e) => DomKeys.modifiers(e, isMac);
+  /** last known pointer position, buttons (1 left, 2 middle, 4 right) and modifiers, for shim_get_mouse_state */
+  const pointer = { x: 0, y: 0, buttons: 0, mods: 0, caps: false };
+  const buttonBit = (b) => (b === 1 ? 2 : b === 2 ? 4 : 1);
+  const buttonBits = (b) => (b & 1) | (b & 2 ? 4 : 0) | (b & 4 ? 2 : 0);   // MouseEvent.buttons: 2 = right, 4 = middle
 
   // ---- widgets ----
   /** @returns {Widget} */
@@ -51,6 +54,7 @@ const DomShim = (() => {
     el.dataset.shimId = String(id);
     el.dataset.shimKind = kind;
     if (role) el.setAttribute('role', role);
+    /** @type {Widget} */
     const w = { id, kind, el, body: el, parent, hidden: false, enabled: true, cb: {}, x: 0, y: 0, w: 0, h: 0 };
     widgets.set(id, w);
     if (parent) {
@@ -62,13 +66,30 @@ const DomShim = (() => {
   }
   const isShown = (w) => { for (let p = w; ; p = get(p.parent)) { if (p.hidden) return false; if (!p.parent) return true; } };
 
+  /** Like QWidget's show/resize events: every canvas that became visible or changed its size repaints. */
+  function expose(w) {
+    if (!isShown(w)) return;
+    if (w.cv) emit(w, 'expose');
+    for (const c of widgets.values()) if (c.parent === w.id && !c.hidden) expose(c);
+  }
+  function setShown(w, on) {
+    if (on === !w.hidden) return;
+    w.hidden = !on;
+    w.el.hidden = !on;
+    if (on) expose(w);
+  }
+
   function place(w, x, y, width, height) {
+    const resized = w.w !== width || w.h !== height;
     Object.assign(w, { x, y, w: Math.max(0, width), h: Math.max(0, height) });
     Object.assign(w.el.style, { left: x + 'px', top: y + 'px', width: w.w + 'px', height: w.h + 'px' });
+    if (resized && w.sb) layoutThumb(w);
+    if (resized && w.cv && isShown(w)) emit(w, 'expose');
   }
 
   /** Natural size in whole pixels, independent of whether the widget is visible. */
   function sizeHint(id) {
+    if (get(id).sb) return [14, 14];                          // thickness, as in dom-shim.css
     const c = /** @type {HTMLElement} */ (get(id).el.cloneNode(true));
     c.hidden = false;
     c.removeAttribute('data-shim-id');
@@ -177,12 +198,29 @@ const DomShim = (() => {
     active = id;
     if (old) { old.el.classList.remove('shim-active'); emit(old, 'activate', 0); }
     const w = widgets.get(id);
-    if (w) { w.el.classList.add('shim-active'); emit(w, 'activate', 1); }
+    if (w) { w.el.classList.add('shim-active'); emit(w, 'activate', 1); restoreFocus(w); }
+  }
+
+  // ---- focus: each window remembers its focus widget (as QWidget::focusWidget), also when it is set before the window is shown ----
+  const FOCUSABLE = 'button:not([tabindex="-1"]),input,select,textarea,[tabindex]:not([tabindex="-1"])';
+  const windowOf = (w) => { while (w.parent) w = get(w.parent); return w; };
+  function focusTarget(w) {
+    if (w.cv) return w.cv.policy === 'none' ? null : w.cv.keys;
+    return w.el.matches(FOCUSABLE) ? w.el : /** @type {HTMLElement|null} */ (w.body.querySelector(FOCUSABLE));
+  }
+  function focus(id) {
+    const w = get(id), t = focusTarget(w), win = windowOf(w);
+    if (!t) return;
+    win.win.focus = id;
+    if (isShown(w) && active === win.id) t.focus({ preventScroll: true });
+  }
+  function restoreFocus(win) {
+    const w = widgets.get(win.win.focus);
+    if (w && isShown(w) && !win.el.contains(document.activeElement)) focus(w.id);
   }
   function setWindowShown(w, on) {
     if (on === !w.hidden) return;
-    w.hidden = !on;
-    w.el.hidden = !on;
+    setShown(w, on);
     if (on) { raise(w); return; }
     stack = stack.filter((id) => id !== w.id);
     if (active === w.id) activate([...stack].reverse().find((id) => !get(id).win.float) || 0);
@@ -206,17 +244,142 @@ const DomShim = (() => {
     return w.id;
   }
 
+  // ---- canvas: a <canvas> that Racket blits into, plus a hidden <textarea> that receives the keyboard (needed for dead keys/IME) ----
+  function canvasCreate(parent, fn, ud) {
+    const w = make('canvas', 'div', parent);
+    const surface = document.createElement('canvas'), keys = document.createElement('textarea');
+    surface.className = 'shim-surface';
+    surface.width = surface.height = 1;
+    keys.className = 'shim-keys';
+    keys.tabIndex = -1;
+    for (const [k, v] of Object.entries({ autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': 'Editor' })) keys.setAttribute(k, v);
+    w.el.append(surface, keys);
+    w.cv = { surface, keys, ctx: surface.getContext('2d'), image: null, dirty: false, policy: 'click', wheel: [0, 0] };
+    w.cb.expose = { fn, ud };
+
+    const mouse = (type, e, buttons) => {
+      const r = surface.getBoundingClientRect();
+      emit(w, 'mouse', type, Math.floor(e.clientX - r.left), Math.floor(e.clientY - r.top), buttons, mods(e));
+    };
+    surface.addEventListener('pointerdown', (e) => {
+      if (w.cv.policy !== 'none') focus(w.id);
+      surface.setPointerCapture(e.pointerId);                            // a drag keeps reporting outside the canvas
+      mouse(0, e, buttonBit(e.button));
+    });
+    // With one button held, further buttons arrive as pointermove with a changed `buttons`; mousedown/up would need no such care, but no capture.
+    let held = 0;
+    surface.addEventListener('pointerdown', (e) => { held = buttonBits(e.buttons); });
+    surface.addEventListener('pointermove', (e) => {
+      const now = buttonBits(e.buttons), changed = now ^ held;
+      if (held && now && changed) for (const b of [1, 2, 4]) if (changed & b) mouse(now & b ? 0 : 1, e, b);
+      held = now;
+      mouse(2, e, now);
+    });
+    surface.addEventListener('pointerup', (e) => { held = 0; mouse(1, e, buttonBit(e.button)); });
+    surface.addEventListener('pointercancel', (e) => { for (const b of [1, 2, 4]) if (held & b) mouse(1, e, b); held = 0; });
+    w.el.addEventListener('pointerenter', (e) => mouse(3, e, 0));
+    w.el.addEventListener('pointerleave', () => emit(w, 'mouse', 4, 0, 0, 0, 0));
+    w.el.addEventListener('wheel', (e) => { if (w.cb.wheel) { e.preventDefault(); e.stopPropagation(); wheel(w, e); } }, { passive: false });
+
+    keys.addEventListener('keydown', (e) => key(w, 0, e));
+    keys.addEventListener('keyup', (e) => key(w, 1, e));
+    return w.id;
+  }
+  function key(w, type, e) {
+    if (e.isComposing) return;
+    const k = DomKeys.translate(e, isMac);
+    if (!k) return;
+    e.preventDefault();
+    if (type === 0) { stats.keys++; stats.keyAt = performance.now(); }
+    emit(w, 'key', type, k.key, k.text, k.mods);
+  }
+  // Qt reports 120 per wheel notch, racket/gui scrolls at least one step per event. Trackpads send many small pixel deltas: collect
+  // them until a notch (100 px) is full. dx keeps the browser's sign (right = positive), which wx/qt maps to 'wheel-right.
+  function wheel(w, e) {
+    const unit = e.deltaMode === 1 ? 100 / 3 : e.deltaMode === 2 ? 300 : 1, acc = w.cv.wheel, out = [0, 0];
+    [e.deltaX * unit, e.deltaY * unit].forEach((d, i) => {
+      if (d && Math.sign(d) !== Math.sign(acc[i])) acc[i] = 0;
+      acc[i] += d;
+      out[i] = Math.trunc(acc[i] / 100);
+      acc[i] -= out[i] * 100;
+    });
+    if (out[0] || out[1]) emit(w, 'wheel', out[0] * 120, -out[1] * 120, mods(e));
+  }
+
+  /** Copies converted RGBA pixels out of the (shared) WASM memory; drawn with the next frame. */
+  const stats = { blits: 0, convertMs: 0, copyMs: 0, keys: 0, keyAt: 0, /** @type {number[]} */ latency: [] };
+  function blit(id, heap, ptr, width, height, convertMs) {
+    const t0 = performance.now(), c = get(id).cv;
+    if (!c.image || c.image.width !== width || c.image.height !== height) c.image = new ImageData(width, height);
+    c.image.data.set(heap.subarray(ptr, ptr + width * height * 4));
+    stats.blits++; stats.convertMs += convertMs; stats.copyMs += performance.now() - t0;
+    c.dirty = true;
+  }
+  const repaints = new Set();
+  function repaint(id) {
+    if (repaints.size === 0) requestAnimationFrame(() => {
+      for (const i of repaints) {
+        const c = widgets.get(i)?.cv;
+        if (!c || !c.dirty) continue;
+        c.dirty = false;
+        if (c.surface.width !== c.image.width || c.surface.height !== c.image.height) { c.surface.width = c.image.width; c.surface.height = c.image.height; }
+        c.ctx.putImageData(c.image, 0, 0);
+        if (stats.keyAt) { stats.latency.push(performance.now() - stats.keyAt); stats.keyAt = 0; }
+      }
+      repaints.clear();
+    });
+    repaints.add(id);
+  }
+
+  // ---- scrollbar ----
+  function scrollbarCreate(parent, vertical, fn, ud) {
+    const w = make('scrollbar', 'div', parent, 'scrollbar');
+    const thumb = document.createElement('div');
+    thumb.className = 'shim-thumb';
+    w.el.append(thumb);
+    w.el.classList.add(vertical ? 'shim-vertical' : 'shim-horizontal');
+    w.el.setAttribute('aria-orientation', vertical ? 'vertical' : 'horizontal');
+    w.sb = { vertical: !!vertical, thumb, max: 0, page: 1, step: 1, value: 0 };
+    w.cb.change = { fn, ud };
+    const s = w.sb, along = (e) => (s.vertical ? e.clientY : e.clientX);
+    const user = (v) => { const old = s.value; scrollValue(w, v); if (s.value !== old) emit(w, 'change'); };
+    w.el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || s.max === 0) return;
+      const r = thumb.getBoundingClientRect(), p0 = along(e), start = s.vertical ? r.top : r.left, len = s.vertical ? r.height : r.width;
+      if (p0 < start || p0 > start + len) { user(s.value + (p0 < start ? -s.page : s.page)); return; }
+      const v0 = s.value, room = (s.vertical ? w.h : w.w) - len;
+      w.el.setPointerCapture(e.pointerId);
+      const move = (m) => { if (room > 0) user(Math.round(v0 + (along(m) - p0) * s.max / room)); };
+      const end = () => { for (const [n, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) w.el.removeEventListener(/** @type {any} */ (n), /** @type {any} */ (f)); };
+      w.el.addEventListener('pointermove', move); w.el.addEventListener('pointerup', end); w.el.addEventListener('pointercancel', end);
+    });
+    w.el.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); user(s.value + Math.sign(e.deltaY || e.deltaX) * Math.max(3 * s.step, 1)); }, { passive: false });
+    return w.id;
+  }
+  function scrollValue(w, v) { w.sb.value = clamp(v, 0, w.sb.max); layoutThumb(w); }
+  function layoutThumb(w) {
+    const { vertical, thumb, max, page, value } = w.sb, room = vertical ? w.h : w.w;
+    const len = Math.min(room, Math.max(18, room * page / (max + page))), at = max ? (room - len) * value / max : 0;
+    Object.assign(thumb.style, vertical ? { top: at + 'px', height: len + 'px' } : { left: at + 'px', width: len + 'px' });
+    thumb.hidden = max === 0;
+    w.el.setAttribute('aria-valuemax', String(max));
+    w.el.setAttribute('aria-valuenow', String(value));
+  }
+
+  // ---- mouse cursors: a handle is an index into this list ----
+  const CURSORS = { arrow: 'default', cross: 'crosshair', hand: 'pointer', ibeam: 'text', watch: 'wait', blank: 'none', 'size-n/s': 'ns-resize', 'size-e/w': 'ew-resize',
+    'size-ne/sw': 'nesw-resize', 'size-nw/se': 'nwse-resize', 'arrow+watch': 'progress' };
+  const cursorList = ['default'];
+
   function watchNavKeys(id, fn, ud) {
     const w = get(id), first = !w.cb.nav;
     setCb(id, 'nav', fn, ud);
     if (!first) return;
     w.el.addEventListener('keydown', (e) => {
-      const m = mods(e);
-      let key = 0;
-      if (e.key === 'Escape') key = KEY_ESCAPE;
-      else if (e.key === 'Enter' && w.kind !== 'button') key = e.code === 'NumpadEnter' ? KEY_ENTER : KEY_RETURN;
-      else if ((m & 2) && /^[\x20-\x7e]$/.test(e.key)) key = e.key.toUpperCase().charCodeAt(0);
-      if (key) emit(w, 'nav', key, m);
+      const k = DomKeys.translate(e, isMac);
+      if (!k) return;
+      const enter = k.key === KEY_RETURN || k.key === KEY_ENTER, chord = (k.mods & 2) && k.key >= 0x20 && k.key <= 0x7e;
+      if (k.key === KEY_ESCAPE || chord || (enter && w.kind !== 'button')) emit(w, 'nav', k.key, k.mods);
     });
   }
   function watchFocus(id, fn, ud) {
@@ -234,6 +397,20 @@ const DomShim = (() => {
       measureBox = document.createElement('div');
       measureBox.className = 'shim-measure';
       desktop.append(measureBox);
+      // Focus never follows the browser's default (Safari does not focus buttons, a click on a label would drop the focus): do it here.
+      desktop.addEventListener('mousedown', (e) => e.preventDefault());
+      desktop.addEventListener('pointerdown', (e) => {
+        const b = /** @type {Element} */ (e.target).closest('button.shim-button');
+        if (b instanceof HTMLElement) focus(Number(b.dataset.shimId));
+      });
+      desktop.addEventListener('focusin', (e) => {
+        const own = /** @type {Element} */ (e.target).closest('.shim-w');
+        if (own instanceof HTMLElement) { const w = get(Number(own.dataset.shimId)); windowOf(w).win.focus = w.id; }
+      });
+      desktop.addEventListener('contextmenu', (e) => e.preventDefault());
+      const track = (e) => { Object.assign(pointer, { x: Math.floor(e.clientX), y: Math.floor(e.clientY), buttons: buttonBits(e.buttons), mods: mods(e), caps: e.getModifierState('CapsLock') }); };
+      for (const n of ['pointerdown', 'pointermove', 'pointerup']) window.addEventListener(n, track, true);
+      for (const n of ['keydown', 'keyup']) window.addEventListener(n, (e) => { pointer.mods = mods(e); pointer.caps = /** @type {KeyboardEvent} */ (e).getModifierState('CapsLock'); }, true);
       await document.fonts.load('13px "DejaVu Sans"');       // before Racket measures anything
       if (!document.fonts.check('13px "DejaVu Sans"')) throw new Error('font DejaVu Sans not loaded');
     },
@@ -261,18 +438,14 @@ const DomShim = (() => {
 
     geometry(id, x, y, width, height) { const w = get(id); if (w.kind === 'window') requestGeometry(w, x, y, width, height); else place(w, x, y, width, height); },
     sizeHint,
-    visible(id, on) { const w = get(id); if (w.kind === 'window') { setWindowShown(w, !!on); return; } w.hidden = !on; w.el.hidden = !on; },
+    visible(id, on) { const w = get(id); if (w.kind === 'window') { setWindowShown(w, !!on); return; } setShown(w, !!on); },
     enabled(id, on) {
       const w = get(id);
       w.enabled = !!on;
       w.el.inert = !on;                                      // blocks mouse, focus and keyboard for the whole subtree
       w.el.setAttribute('aria-disabled', String(!on));
     },
-    focus(id) {
-      const w = get(id), sel = 'button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
-      const t = w.el.matches(sel) ? w.el : /** @type {HTMLElement} */ (w.body.querySelector(sel));
-      if (t) t.focus({ preventScroll: true });
-    },
+    focus,
     screenX: (id, x) => Math.round(get(id).body.getBoundingClientRect().left + x),
     screenY: (id, y) => Math.round(get(id).body.getBoundingClientRect().top + y),
     remove,
@@ -281,6 +454,20 @@ const DomShim = (() => {
     panelCreate(parent, border) { const w = make('panel', 'div', parent); w.el.classList.toggle('shim-border', !!border); return w.id; },
     buttonCreate,
     buttonLabel(id, s) { get(id).el.textContent = stripMnemonic(s); },
+    canvasCreate, blit, repaint,
+    canvasPolicy(id, policy) { const c = get(id).cv; if (c.policy === 'none') return; c.policy = policy; c.keys.tabIndex = policy === 'tab' ? 0 : -1; },
+    width: (id) => get(id).w,
+    height: (id) => get(id).h,
+    scrollbarCreate,
+    scrollRange(id, max, page, step) { const w = get(id); Object.assign(w.sb, { max: Math.max(0, max), page: Math.max(1, page), step: Math.max(1, step) }); scrollValue(w, w.sb.value); },
+    scrollValue(id, v) { scrollValue(get(id), v); },
+    scrollGet: (id) => get(id).sb.value,
+    cursorCreate: (name) => cursorList.push(CURSORS[name] || 'default') - 1,
+    cursorSet(id, c) { const w = get(id); w.el.style.cursor = c < 0 ? '' : cursorList[c] || 'default'; },
+    pointerX: () => pointer.x,
+    pointerY: () => pointer.y,
+    pointerFlags: () => pointer.buttons | (pointer.mods << 3) | (pointer.caps ? 0x80 : 0),
+
     labelCreate,
     labelText(id, s) { get(id).el.textContent = s; },
   };
@@ -292,9 +479,10 @@ const DomShim = (() => {
       ...(w.kind === 'window' ? { title: w.el.getAttribute('aria-label'), active: active === w.id } : {}),
       ...(w.kind === 'button' || w.kind === 'label' ? { text: w.el.textContent, clipped: w.el.scrollWidth > w.el.clientWidth || w.el.scrollHeight > w.el.clientHeight } : {}),
       focus: w.el.contains(document.activeElement),
+      ...(w.sb ? { max: w.sb.max, page: w.sb.page, value: w.sb.value, vertical: w.sb.vertical } : {}),
       children: [...widgets.values()].filter((c) => c.parent === w.id).map(node),
     });
-    /** @type {any} */ (window).__shim = { dump: () => [...widgets.values()].filter((w) => !w.parent).map(node), stack: () => [...stack] };
+    /** @type {any} */ (window).__shim = { dump: () => [...widgets.values()].filter((w) => !w.parent).map(node), stack: () => [...stack], stats };
   }
   return api;
 })();

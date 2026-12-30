@@ -88,6 +88,7 @@ try {
     async shot(name) { const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(OUT, name + '.png'), Buffer.from(s.data, 'base64')); },
   };
   await send('Runtime.enable'); await send('Page.enable');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });   // headless pages are unfocused until the first click
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?debug&prog=${prog}` });
   await run(t);
   const exc = consoleLines.filter((l) => /^EXC |START-FAILED|context\.\.\.:/.test(l));

@@ -1,6 +1,6 @@
 # Report 2026-12-30 (macOS): Spike DOM-Shim
 
-Zu `docs/2026-12-30_prompt.md`. Stand: **Phasen 0 und 1 abgeschlossen, Gates 0 und 1 bestanden.** Phasen 2–5 offen.
+Zu `docs/2026-12-30_prompt.md`. Stand: **Phasen 0 bis 2 abgeschlossen, Gates 0 bis 2 bestanden.** Phasen 3–5 offen.
 
 ## Sync
 Vorher per Fast-Forward aktualisiert: Umbrella `b00b0fc` → `35a3f98`, gui `68746adc` → `64a1e7ef`. `draw` und `racket-wasm-backend` waren aktuell.
@@ -56,7 +56,38 @@ auf dem Button, Schließen. **Gegenprobe:** ohne Resize-Callback bzw. mit 12 px 
 
 **Noch nicht geprüft:** Firefox, Safari/WebKit (SEB auf macOS), mehrere Fenster, Fokus- und Escape-Callbacks (kommen mit Phase 4).
 
+## Phase 2 — Canvas und Editor
+
+57 von 210 Funktionen echt. Tests: `phase2-canvas.mjs` (`canvas-editor.rkt`, dasselbe Programm wie bei Qt-WASM) und `phase2-editor.mjs` (`web-shim/test/editor-probe.rkt`: Maus, Auswahl,
+Rad, Scrollbar, Fokus, exakte Pixel, Resize). Alle PASS, ebenso `phase1.mjs`.
+
+| Gate 2 | Ergebnis | Grenze |
+|---|---|---|
+| Tippen | 58 Zeichen vollständig und in Reihenfolge | korrekt |
+| `on-char`, Median (Maximum) | 3 ms (5–6 ms); im Editor mit 200 Zeilen, 850×530, 3–4 ms (4–5 ms) | ≤ 5 ms |
+| Blit je Bild bei 850×530 | Umrechnung 0,51–0,54 ms, Kopie 0,05–0,06 ms | nur messen |
+| Leerlauf-CPU, minimale GUI | 2,3 % (Renderer-Prozesse, 20 s) | ≤ 5 % |
+
+- Taste bis Bild: Median 19–23 ms, Maximum 41–42 ms, inklusive Warten auf das nächste Bild. Für Qt-WASM gibt es dazu keinen Vergleichswert. `on-paint` 28–34 ms beim ersten und 16–17 ms
+  beim zweiten Mal (Qt-WASM 18–26 ms).
+- Leerlauf: Die gesamte Chrome-Gruppe braucht 13,5 %, mit Qt-WASM ebenfalls 13,5 %, eine leere Seite schon 10,1 %. Alle drei wurden gleichzeitig gemessen. Eine erste Messung unter anderer Last ergab 17,7 % (DOM)
+  und 17,8 % (Qt-WASM). Bezogen auf die ganze Gruppe wäre die Grenze schon mit der leeren Seite verfehlt, deshalb zählt hier der Renderer.
+- RSS der Chrome-Gruppe 1568 MB (Qt-WASM 1643 MB). `measureUserAgentSpecificMemory` meldet 1712 statt 515 MB. Vermutlich ein Zählartefakt: Der geteilte Heap ist hier von Beginn an 256 MB groß
+  und taucht mit 258 MB mehrfach auf (bei Qt-WASM 54 MB).
+
+**Gegenproben:** Ohne Pointer Capture (Canvas, Scrollbar), ohne Aufsummieren kleiner Rad-Schritte, ohne Fokus-Wiederherstellung und mit einer verschluckten Taste schlägt jeweils die zuständige Prüfung fehl.
+**Nicht erkannt** wird ein fehlendes `expose` bei Größenänderung: Racket zeichnet nach seinem eigenen Layout ohnehin neu. Der Aufruf bleibt, weil der Vertrag von `shim.cpp` ihn vorsieht.
+
+**Entscheidungen**
+- Jedes Fenster merkt sich sein Fokus-Widget, auch wenn der Fokus vor dem Zeigen gesetzt wird. Den Fokus setzt immer der Shim, nie der Browser.
+- Rad: 100 px ergeben eine Raste (120). Kleinere Trackpad-Schritte werden aufsummiert.
+- Tasten übersetzt `dom-keys.js` ohne DOM-Zugriff. AltGr und Option sind angelegt, aber **ungeprüft** (Phase 3).
+- Die Zwischenablage ist bisher nur Rackets eigener Text, ohne Verbindung zum Browser (Phase 3).
+- HiDPI: Racket zeichnet mit Skalierung 1, auf Retina-Schirmen wird das Bild hochskaliert.
+
 ## Befunde nebenbei
+- **Fehler in `wx/qt/canvas.rkt` (alle Plattformen, nicht behoben):** Beim Loslassen einer Maustaste kehrt `mouse-cb` alle drei Tastenzustände um. `left-up` meldet deshalb die mittlere und die rechte Taste
+  als gedrückt. Mit Qt-WASM gegengeprüft: gleiches Verhalten. Der Shim liefert beim Loslassen nur die auslösende Taste; der Fix gehört in Racket.
 - **Qt 6.11.2 WASM ist auf diesem Mac nicht mehr installiert**, vorhanden ist 6.11.3. Es verlangt ebenfalls Emscripten 4.0.7; `qt-shim/wasm` baut und läuft damit
   (`hello-gui`, `canvas-editor`, `kitchen-sink` alle `CHK` OK, DrRacket startet). Die Prüfungsversion in `qt-shim/build/wasm-drracket/` ist unverändert der Stand vom 16.10.
   Die Pfade in `qt-shim/wasm/README.md` und HACKING §85 nennen noch 6.11.2.
