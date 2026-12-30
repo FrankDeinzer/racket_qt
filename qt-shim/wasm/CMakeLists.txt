@@ -5,9 +5,9 @@
 # in a pthread. All Racket inputs are taken from the racket-wasm-backend fork's build tree (.work/), which
 # `racket build/main.rkt app apps/node-repl` (or any `app`) leaves behind -- run that first.
 #
-#   source ~/emsdk/emsdk_env.sh        # emcc 4.0.7: Qt 6.11.2 WASM checks the version exactly
-#   ~/Qt/6.11.2/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B <build> -G Ninja \
-#       -DCMAKE_MAKE_PROGRAM=<ninja> -DQT_HOST_PATH=$HOME/Qt/6.11.2/macos -DCMAKE_BUILD_TYPE=Release
+#   source ~/emsdk-5.0.5/emsdk_env.sh  # Qt 6.12.1 WASM checks the version exactly
+#   ~/Qt/6.12.1/wasm_multithread/bin/qt-cmake -S qt-shim/wasm -B <build> -G Ninja \
+#       -DCMAKE_MAKE_PROGRAM=<ninja> -DQT_HOST_PATH=$HOME/Qt/6.12.1/macos -DCMAKE_BUILD_TYPE=Release
 #   cmake --build <build>
 cmake_minimum_required(VERSION 3.21)
 project(racketqt_wasm LANGUAGES C CXX)
